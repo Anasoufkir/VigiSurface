@@ -1,5 +1,7 @@
 # check_sec — Modèle de menace et limites assumées
 
+[← Retour au README](../README.md)
+
 ## Objectif
 
 Répondre, pour chaque serveur Linux de production, à trois questions — avec des preuves datées :
@@ -16,7 +18,7 @@ Répondre, pour chaque serveur Linux de production, à trois questions — avec 
 | Contrôle total des commandes | Clé SSH `command=` forcée : la clé ne peut lancer **que** le collecteur, quel que soit ce que le client demande. |
 | Moindre privilège | Règle sudo limitée à **un** chemin, **sans argument** (`""`). Le compte `audit` n'a ni mot de passe, ni shell utile. |
 | L'outil d'audit ne doit pas devenir une porte d'entrée | `from="IP_bastion"` + `restrict` (ni tunnel, ni pty, ni agent, ni X11). Clé d'hôte vérifiée strictement (`StrictHostKeyChecking=yes`). |
-| Aucun impact sur la production | `nice 19`, `ionice idle`, délai max par commande ; vérification d'intégrité désactivable (`CHECKSEC_INTEGRITY=0`). |
+| Aucun impact sur la production | `nice 19`, `ionice idle`, délai max par commande ; vérification d'intégrité désactivable dans le collecteur installé. |
 | Aucune fuite de secret | Les empreintes de mots de passe ne quittent jamais le serveur (seul l'état `set/empty/locked` sort). Aucune clé privée lue. |
 | Analyse hors production | Bases de CVE, corrélation et rapports sur le bastion uniquement. |
 

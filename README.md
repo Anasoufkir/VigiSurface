@@ -1,156 +1,232 @@
+<div align="center">
+
 # check_sec
 
-**Audit de sécurité sans agent pour serveurs Linux de production** — via SSH, en lecture seule.
+**Audit de sécurité sans agent pour serveurs Linux de production**
+SSH en lecture seule · CVE priorisées par le risque réel · détection de compromission · cartographie du périmètre
 
-Pour chaque serveur, check_sec répond avec des preuves datées à trois questions :
+![version](https://img.shields.io/badge/version-1.2.0-1f5fbf)
+![python](https://img.shields.io/badge/python-%E2%89%A5%203.8-3776ab)
+![dépendances](https://img.shields.io/badge/d%C3%A9pendances-aucune-2e7d32)
+![agent](https://img.shields.io/badge/agent-aucun-2e7d32)
+![tests](https://img.shields.io/badge/tests-21%20OK-2e7d32)
 
-| Question | Comment |
+</div>
+
+---
+
+## Sommaire
+
+1. [Pourquoi check_sec](#pourquoi-check_sec)
+2. [Aperçu](#aperçu)
+3. [Démarrage en 5 minutes](#démarrage-en-5-minutes)
+4. [Mise en production](#mise-en-production)
+5. [Tracer le périmètre de sécurité](#tracer-le-périmètre-de-sécurité)
+6. [Compatibilité](#compatibilité)
+7. [Versions](#versions)
+8. [Documentation](#documentation)
+9. [Structure du dépôt](#structure-du-dépôt)
+
+---
+
+## Pourquoi check_sec
+
+Après un incident, trois questions reviennent toujours. check_sec y répond **pour chaque serveur, avec des preuves datées** :
+
+| Question | Ce que fait check_sec |
 |---|---|
-| Une CVE connue est-elle applicable ? | Inventaire des paquets → avis **de la distribution** (OSV : Debian, Ubuntu, Alma, Rocky) → priorisation **KEV / EPSS / exposition réseau / CVSS** |
-| Les correctifs sont-ils réellement actifs ? | Noyau actif vs installé, processus utilisant des bibliothèques remplacées, redémarrage requis |
-| Le serveur est-il resté sain ? | Intégrité vs **empreintes signées de l'éditeur** + écarts vs **référence validée** (comptes, sudo, clés SSH, cron, systemd, ports, fichiers critiques), rattachés à **MITRE ATT&CK** |
+| **Le serveur est-il exposé à une faille connue ?** | Inventaire des paquets, correspondance avec les avis **de la distribution** (pas de faux positifs dus aux backports), priorisation par **exploitation constatée (CISA KEV)**, **probabilité d'exploitation (EPSS)**, **exposition réseau réelle** et CVSS. |
+| **Les correctifs installés sont-ils réellement actifs ?** | Noyau en cours d'exécution comparé aux noyaux installés, services qui utilisent encore une ancienne bibliothèque en mémoire, redémarrages en attente. |
+| **Le serveur a-t-il été modifié ou compromis ?** | Intégrité comparée aux **empreintes signées de l'éditeur**, écarts par rapport à une **référence validée** (comptes, sudo, clés SSH, cron, services, ports, fichiers critiques), indicateurs rattachés à **MITRE ATT&CK**. |
 
-Verdict : 🟢 **CONFORME** · 🟠 **À CORRIGER** · 🔴 **ÉCART SUSPECT** · ⚪ **NON CONCLUANT** (une vérification essentielle a manqué) — toujours accompagné des sources, de leur date
-et de ce qui n'a **pas** pu être vérifié. Voir [docs/modele-de-menace.md](docs/modele-de-menace.md).
+Et à l'échelle du parc : **quels serveurs ne sont jamais audités, qu'est-ce qui est exposé, qui a accès à quoi.**
+
+### Verdicts
+
+| Verdict | Signification | Code de sortie |
+|---|---|:-:|
+| 🟢 **CONFORME** | Aucune CVE connue applicable, correctifs actifs, aucun écart — et **toutes** les vérifications ont pu être faites | `0` |
+| 🟠 **À CORRIGER** | CVE applicables, correctifs non actifs ou configuration à risque — aucun signe de compromission | `1` |
+| ⚪ **NON CONCLUANT** | Rien d'anormal, mais une vérification essentielle a manqué (source CVE injoignable…) | `1` |
+| 🔴 **ÉCART SUSPECT** | Indicateur de compromission ou écart non validé : **investigation avant toute autre action** | `2` |
+
+### Principes de conception
+
+- **Aucun agent** : un script de collecte de ~200 lignes, relu, exécuté à la demande. Pas de démon, pas de port ouvert.
+- **Lecture seule** : rien n'est écrit sur le serveur ; un test automatisé le vérifie.
+- **Moindre privilège** : clé SSH limitée à l'IP du bastion et au seul collecteur ; sudo limité à une commande sans argument.
+- **Aucun secret ne sort** : ni empreinte de mot de passe, ni clé privée.
+- **Honnêteté du résultat** : chaque rapport indique ses sources, leur date, l'empreinte de la collecte et **ce qui n'a pas pu être vérifié**.
+
+---
+
+## Aperçu
+
+| Rapport d'un serveur | Vue du périmètre |
+|:-:|:-:|
+| [![Rapport serveur](docs/images/rapport-serveur.png)](examples/rapport-demo.html) | [![Périmètre](docs/images/perimetre.png)](examples/perimetre-demo.html) |
+| Verdict, indicateurs de compromission, CVE priorisées, correctifs inactifs, couverture | Couverture, serveurs jamais audités, matrice d'exposition, matrice des accès |
+
+> Les exemples utilisent un serveur et des CVE **fictifs** (`CVE-2099-*`).
 
 ```
-[Bastion]  python3 -m checksec scan srv01
-   │  SSH (clé restreinte : IP du bastion + commande forcée)
-   ▼
-[srv01]  sudo /usr/local/sbin/audit-collect   ← lecture seule, nice/ionice, rien écrit, aucun secret
-   │  texte brut (sections)
-   ▼
-[Bastion]  corrélation OSV + KEV + EPSS · référence · VEX → rapport HTML + JSON + SBOM CycloneDX
+ ┌──────────── Bastion ────────────┐         ┌──────── Serveur audité ────────┐
+ │ python3 -m checksec scan srv01  │  SSH    │ clé : from=IP_bastion          │
+ │                                 │───────▶ │       command=audit-collect    │
+ │ • corrélation OSV / KEV / EPSS  │         │ sudo : 1 commande, 0 argument  │
+ │ • référence + écarts ATT&CK     │ ◀─────  │ collecte en lecture seule      │
+ │ • rapports HTML / JSON / SBOM   │  texte  │ (nice 19, ionice idle)         │
+ │ • vue du périmètre              │         └────────────────────────────────┘
+ └─────────────────────────────────┘
 ```
 
-## Démarrage rapide
+---
 
-**Aucune dépendance** : Python ≥ 3.8 sur le bastion, bash + coreutils sur le serveur.
+## Démarrage en 5 minutes
 
-```bash
-./tester.sh
-```
-Lance les tests automatisés et génère un rapport de démonstration dans `reports/`.
-Avec `--local` (ou `sudo ./tester.sh --local` pour une couverture complète), audite aussi la machine Linux courante.
+Le **laboratoire Docker** crée un bastion et une cible Debian 12 configurée exactement comme en production, puis
+déroule : scan → référence → compromission simulée (inoffensive) → nouveau scan → vue du périmètre.
 
-```bash
-python3 -m checksec.demo examples
-```
-Génère un rapport de démonstration (serveur et CVE **fictifs**) dans `examples/`. Exemple déjà généré : [examples/rapport-demo.html](examples/rapport-demo.html).
+**Prérequis** : [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows / macOS) ou Docker Engine (Linux), démarré.
 
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-## Mise en place sur un serveur de production
-
-**1. Sur le bastion** — créer une clé dédiée :
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/checksec_ed25519 -N '' -C checksec-bastion
-```
-
-**2. Sur le serveur** — relire puis exécuter une seule fois (`deploy/install-on-server.sh`) :
-```bash
-sudo ./deploy/install-on-server.sh "$(cat checksec_ed25519.pub)" 10.0.0.5
-```
-Ce script crée un compte `audit` verrouillé, installe le collecteur en `root:root 0755`, ajoute **une** règle sudo
-(`audit ALL=(root) NOPASSWD: /usr/local/sbin/audit-collect ""`, sans argument possible) et une clé
-`from="10.0.0.5",command="sudo -n /usr/local/sbin/audit-collect",restrict`.
-Retrait complet : `deploy/uninstall-on-server.sh`.
-
-**3. Sur le bastion** — enregistrer la clé d'hôte (vérification stricte), puis scanner :
-```bash
-ssh-keyscan srv01 >> ~/.ssh/known_hosts
-```
-```bash
-python3 -m checksec scan srv01 --user audit -i ~/.ssh/checksec_ed25519
-```
-
-**4. Valider la référence** une fois le serveur jugé sain (refusé s'il présente des indicateurs de compromission) :
-```bash
-python3 -m checksec baseline reports/srv01-<horodatage>.collect.txt --note "Validation post-installation, ticket SEC-12"
-```
-
-Les scans suivants signalent alors tout écart. Après un changement légitime, revalider la référence.
-
-### Mode sans installation (couverture réduite)
-```bash
-python3 -m checksec scan srv01 --user monuser --mode push
-```
-Le collecteur est envoyé par stdin et exécuté **sans sudo** : rien n'est déposé sur le serveur, mais processus des
-autres comptes, sudoers, clés SSH, configuration sshd et intégrité sont partiellement invisibles — le rapport le signale.
-
-## Exceptions gouvernées
-
-- **CVE non applicable** → déclaration [OpenVEX](https://openvex.dev) (`--vex`), justification normalisée obligatoire :
-  [examples/vex.example.json](examples/vex.example.json)
-- **Risque accepté** (autres constats) → `--accept` : clé du constat, justification, auteur, **date d'expiration** :
-  [examples/exceptions.example.json](examples/exceptions.example.json)
-
-Une exception expirée cesse de s'appliquer : le constat réapparaît.
-
-## Sorties
-
-| Fichier | Contenu |
-|---|---|
-| `*.html` | Rapport autonome (aucune ressource externe), clair/sombre, lisible sur mobile |
-| `*.json` | Résultat complet, exploitable par un SIEM ou un tableau de bord |
-| `*.sbom.cdx.json` | Inventaire logiciel CycloneDX 1.5 (réutilisable par Dependency-Track, Grype…) |
-| `*.collect.txt` | Collecte brute — preuve ; son SHA-256 figure dans le rapport |
-
-Code de sortie : `0` conforme · `1` à corriger ou non concluant · `2` écart suspect · `3` erreur — utilisable en cron ou en CI.
-
-## Options utiles
-
-| Option | Rôle |
-|---|---|
-| `--offline` | N'utiliser que le cache local des sources (bastion isolé d'Internet) |
-| `--cache-dir` | Cache OSV/KEV/EPSS (défaut `~/.cache/checksec`) |
-| `CHECKSEC_INTEGRITY=0` | Côté serveur : sauter `dpkg --verify` / `rpm -Va` (IO plus lourdes) |
-
-Accès réseau requis **depuis le bastion uniquement** : `api.osv.dev`, `www.cisa.gov`, `api.first.org`.
-
-## Laboratoire Docker (recommandé pour tester)
-
-Un bastion et une cible Debian 12 configurée **exactement comme en production** (compte `audit`, clé SSH
-`from=`/`command=`, sudo limité au collecteur, clé d'hôte vérifiée strictement). Prérequis : Docker + Docker Compose.
-
-```bash
-cd lab/docker && ./demo.sh
-```
-
-Le scénario enchaîne : scan SSH → validation de la référence → compromission simulée (inoffensive) → nouveau scan.
-Résultat attendu : 🔴 **ÉCART SUSPECT** avec, entre autres, binaire modifié, compte UID 0 caché, implant à l'écoute
-depuis un répertoire caché, code chargé depuis /var/tmp puis effacé, cron `curl | bash`, clé SSH et règle sudo ajoutées.
-Rapports HTML dans `lab/docker/reports/`. Nettoyage : `./demo.sh --clean`.
-
-**Sous Windows** (PowerShell, avec Docker Desktop démarré) :
+**Windows (PowerShell)**
 ```powershell
-cd lab\docker
+git clone https://github.com/Anasoufkir/check_sec.git
+```
+```powershell
+cd check_sec\lab\docker
 ```
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\demo.ps1
 ```
-Le dernier rapport s'ouvre automatiquement dans le navigateur. Nettoyage : ajouter `-Clean`.
 
-Commandes à l'unité :
+**Linux / macOS**
 ```bash
-docker compose run --rm bastion scan
+git clone https://github.com/Anasoufkir/check_sec.git
 ```
 ```bash
-docker compose run --rm bastion baseline "motif de validation"
+cd check_sec/lab/docker && ./demo.sh
 ```
 
-Pour une VM plutôt que des conteneurs : `lab/make-lab-vulnerable.sh` (VM Debian 12 **jetable** uniquement).
+Résultat attendu : 🔴 **ÉCART SUSPECT**. Les rapports sont dans `lab/docker/reports/` (sous Windows, ils s'ouvrent
+automatiquement). Nettoyage : `./demo.sh --clean` ou `.\demo.ps1 -Clean`.
 
-## Structure
+Sans Docker, avec seulement Python 3.8+ :
+```bash
+./tester.sh
+```
+
+---
+
+## Mise en production
+
+Résumé — le détail pas à pas est dans **[docs/installation.md](docs/installation.md)**.
+
+| Étape | Où | Action |
+|:-:|---|---|
+| 1 | Bastion | Créer une clé dédiée : `ssh-keygen -t ed25519 -f ~/.ssh/checksec_ed25519 -N ''` |
+| 2 | Serveur | Relire puis lancer **une fois** `sudo ./deploy/install-on-server.sh "<clé publique>" <IP_bastion>` |
+| 3 | Bastion | Enregistrer la clé d'hôte : `ssh-keyscan srv01 >> ~/.ssh/known_hosts` |
+| 4 | Bastion | Premier audit : `python3 -m checksec scan srv01 -i ~/.ssh/checksec_ed25519` |
+| 5 | Bastion | Serveur jugé sain → valider la référence : `python3 -m checksec baseline reports/srv01-….collect.txt --note "…"` |
+| 6 | Bastion | Planifier : `python3 -m checksec scan-all inventaire.csv -i ~/.ssh/checksec_ed25519` (cron hebdomadaire) |
+
+Retrait complet du serveur : `sudo ./deploy/uninstall-on-server.sh`.
+
+---
+
+## Tracer le périmètre de sécurité
+
+Un **inventaire CSV** (modifiable dans Excel) déclare ce qui *devrait* exister ; les audits montrent ce qui *existe*.
+`checksec perimetre` croise les deux :
+
+```bash
+python3 -m checksec scan-all inventaire.csv -i ~/.ssh/checksec_ed25519
+```
+
+| Vue | Question à laquelle elle répond |
+|---|---|
+| **Couverture** | Quelle part du parc est auditée ? Quels serveurs ne le sont jamais, ou plus depuis trop longtemps ? |
+| **Hors inventaire** | Quels serveurs tournent sans être déclarés (shadow IT) ? |
+| **Matrice d'exposition** | Quel port est ouvert sur quels serveurs ? Est-ce justifié ? |
+| **Matrice des accès** | Qui possède une clé SSH, un droit sudo ou l'UID 0, et sur combien de serveurs ? |
+| **Risque** | Verdicts, CVE P1 / KEV, indicateurs de compromission, par zone et criticité |
+
+Méthode complète (classification, cycle de pilotage, délais de correction, indicateurs, gouvernance) :
+**[docs/perimetre.md](docs/perimetre.md)**.
+
+---
+
+## Compatibilité
+
+| Composant | Version | Prise en charge | Testé |
+|---|---|:-:|:-:|
+| **Serveur audité** — Debian | 10, 11, 12 | ✅ collecte + CVE (avis Debian) | 12 (données de test) |
+| **Serveur audité** — Ubuntu | 20.04, 22.04, 24.04 | ✅ collecte + CVE (avis Ubuntu) | 24.04 (système réel + laboratoire) |
+| **Serveur audité** — AlmaLinux / Rocky Linux | 8, 9 | ✅ collecte + CVE (errata) | non |
+| **Serveur audité** — RHEL | 8, 9 | ⚠️ CVE par approximation AlmaLinux ; `dnf updateinfo` fait foi | non |
+| **Serveur audité** — autres Linux | — | ⚠️ collecte seule, pas de corrélation CVE | non |
+| **Bastion** — Python | ≥ 3.8 | ✅ aucune dépendance externe | 3.12, 3.13 |
+| **Bastion** — système | Linux, macOS, Windows (WSL) | ✅ nécessite `ssh` | Linux |
+| **Laboratoire** — Docker | Compose v2 | ✅ `demo.sh` (Linux/macOS), `demo.ps1` (Windows) | `demo.sh` sous Linux |
+
+« Testé » indique ce qui a réellement été exécuté ; le reste est pris en charge par le code mais reste à valider.
+
+---
+
+## Versions
+
+| Version | Date | Contenu principal | Collecteur | Analyseur |
+|---|---|---|:-:|:-:|
+| **[1.2.0](CHANGELOG.md#120--2026-12-03)** | 2026-12-03 | Périmètre : `scan-all`, `perimetre`, matrices d'exposition et d'accès, documentation restructurée | 1.0.0 | 1.2.0 |
+| **[1.1.0](CHANGELOG.md#110--2026-12-03)** | 2026-12-03 | Laboratoire Docker (Linux + Windows), verdict NON CONCLUANT, corrections | 1.0.0 | 1.1.0 |
+| **[1.0.0](CHANGELOG.md#100--2026-12-03)** | 2026-12-03 | Première version : collecte, CVE, intégrité, référence, rapports | 1.0.0 | 1.0.0 |
+
+Détail complet : **[CHANGELOG.md](CHANGELOG.md)**.
+
+---
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [docs/installation.md](docs/installation.md) | Mise en place pas à pas : laboratoire, bastion, serveurs, planification, mise à jour, retrait |
+| [docs/utilisation.md](docs/utilisation.md) | Commandes et options, lecture d'un rapport, priorités P1–P4, exceptions VEX, sorties |
+| [docs/perimetre.md](docs/perimetre.md) | Méthode pour tracer et piloter le périmètre de sécurité |
+| [docs/modele-de-menace.md](docs/modele-de-menace.md) | Choix de sécurité, indicateurs ATT&CK, limites assumées |
+| [docs/depannage.md](docs/depannage.md) | Problèmes fréquents et solutions |
+| [CHANGELOG.md](CHANGELOG.md) | Historique détaillé des versions |
+
+---
+
+## Structure du dépôt
 
 ```
-collector/audit-collect.sh   collecteur lecture seule (seul code exécuté sur le serveur)
-checksec/                    analyseur (bastion) : feeds, vulns, checks, baseline, exceptions, report, cli
-deploy/                      installation / retrait sur le serveur audité
-docs/modele-de-menace.md     choix, couverture, limites
-lab/docker/                  laboratoire bastion + cible (Docker Compose)
-lab/make-lab-vulnerable.sh   variante VM
-tests/                       tests automatisés
+check_sec/
+├── collector/
+│   └── audit-collect.sh        Collecteur lecture seule — le SEUL code exécuté sur les serveurs
+├── checksec/                   Analyseur (bastion), Python sans dépendance
+│   ├── cli.py                  Commandes : scan, scan-all, analyze, baseline, perimetre
+│   ├── collection.py           Lecture de la collecte brute
+│   ├── inventory.py            Système, paquets, écosystème OSV, SBOM CycloneDX
+│   ├── feeds.py                Sources OSV / CISA KEV / EPSS avec cache et mode hors ligne
+│   ├── vulns.py                Corrélation CVE, exposition réseau, priorisation P1–P4
+│   ├── checks.py               Intégrité, correctifs actifs, comptes, SSH, indicateurs
+│   ├── baseline.py             Référence validée et écarts (MITRE ATT&CK)
+│   ├── exceptions.py           OpenVEX et acceptations de risque avec expiration
+│   ├── engine.py               Orchestration et verdict
+│   ├── report.py               Rapport HTML autonome + JSON
+│   ├── perimeter.py            Vue consolidée du périmètre
+│   ├── cvss.py                 Calcul CVSS 3.x
+│   └── demo.py                 Scénario de démonstration (données fictives)
+├── deploy/                     Installation / retrait sur un serveur audité
+├── lab/
+│   ├── docker/                 Laboratoire bastion + cible (demo.sh, demo.ps1)
+│   └── make-lab-vulnerable.sh  Variante sur VM Debian jetable
+├── examples/                   Rapports de démonstration, inventaire, VEX et exceptions d'exemple
+├── docs/                       Documentation détaillée
+├── tests/                      Tests automatisés (unittest)
+├── tester.sh                   Tests + démonstration en une commande
+├── CHANGELOG.md
+└── pyproject.toml
 ```
