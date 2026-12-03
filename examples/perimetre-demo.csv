@@ -1,0 +1,4 @@
+﻿hote;statut;zone;criticite;proprietaire;role;dernier_audit;age_jours;cve_p1;cve_kev;cve_total;indicateurs_compromission;ecarts;correctifs_inactifs;services_exposes;reference;couverture_complete;rapport
+srv-demo-web01;Écart suspect;DMZ;critique;Équipe Web;Frontal web public;2099-02-21T09:00:00Z;1.0;2;1;6;4;8;3;tcp/22 tcp/80 tcp/443 tcp/4444;oui;oui;examples/rapport-demo.json
+srv-demo-db01;Jamais audité;interne;critique;Équipe Data;Base PostgreSQL;;;;;;;;;;;;
+srv-demo-bastion;Jamais audité;admin;haute;Équipe Infra;Bastion d'administration;;;;;;;;;;;;

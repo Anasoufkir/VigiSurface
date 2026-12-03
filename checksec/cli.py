@@ -3,6 +3,8 @@
   checksec scan HOST      collecte SSH (lecture seule) + analyse + rapport
   checksec analyze FILE   analyse d'une collecte déjà récupérée
   checksec baseline FILE  valide une collecte comme référence (refusé si indicateurs de compromission)
+  checksec scan-all INV   audite tous les serveurs d'un inventaire CSV puis produit la vue du périmètre
+  checksec perimetre      vue consolidée : couverture, exposition, accès, risque par serveur
 
 Codes de sortie : 0 conforme · 1 à corriger ou non concluant · 2 écart suspect · 3 erreur
 """
@@ -16,8 +18,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+from . import __version__
 from . import baseline as bl
-from . import engine, report
+from . import engine, perimeter, report
 from .collection import Collection, load, parse
 from .feeds import Feeds
 
@@ -99,6 +102,50 @@ def cmd_scan(args) -> int:
     return EXIT[result["verdict"]]
 
 
+def cmd_scan_all(args) -> int:
+    inv = perimeter.load_inventory(args.inventory)
+    if not inv:
+        print("Inventaire vide ou illisible.", file=sys.stderr)
+        return 3
+    worst, failures = 0, []
+    for i, row in enumerate(inv, 1):
+        a = argparse.Namespace(**vars(args))
+        a.host = row["adresse"] or row["hote"]
+        a.user = row["utilisateur"] or args.user
+        a.port = int(row["port"]) if row["port"].isdigit() else args.port
+        print(f"[{i}/{len(inv)}] {row['hote']} ({a.host})")
+        try:
+            col = parse(ssh_collect(a))
+            if col.hostname != row["hote"]:
+                print(f"  attention : le serveur se nomme « {col.hostname} » et non « {row['hote']} » dans "
+                      "l'inventaire — corriger la colonne hote pour le rapprochement.")
+            result = _analyze(col, args)
+            _summary(result, write_outputs(result, col, args.out))
+            worst = max(worst, EXIT[result["verdict"]])
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+            failures.append(row["hote"])
+            print(f"  ÉCHEC : {exc}")
+    p = perimeter.build(inv, perimeter.latest_reports(args.out), max_age_days=args.max_age)
+    base = perimeter.write(p, args.out)
+    print(f"\nPérimètre : couverture {p['kpi']['coverage_pct']} % — {base}.html")
+    if failures:
+        print(f"Échecs de collecte ({len(failures)}) : {', '.join(failures)}")
+        return 3
+    return worst
+
+
+def cmd_perimeter(args) -> int:
+    inv = perimeter.load_inventory(args.inventory) if args.inventory else []
+    p = perimeter.build(inv, perimeter.latest_reports(args.reports or args.out), max_age_days=args.max_age)
+    base = perimeter.write(p, args.out)
+    k = p["kpi"]
+    print(f"Périmètre : {k['inventoried']} inventoriés, couverture {k['coverage_pct']} %, "
+          f"{k['never']} jamais audités, {k['stale']} périmés, {k['unlisted']} hors inventaire, "
+          f"{k['red']} en écart suspect, {k['p1']} CVE P1")
+    print(f"  vue : {base}.html  (tableur : {base}.csv)")
+    return 2 if k["red"] else (1 if (k["never"] or k["stale"] or k["p1"]) else 0)
+
+
 def cmd_analyze(args) -> int:
     col = load(args.file)
     result = _analyze(col, args)
@@ -135,6 +182,7 @@ def main(argv=None) -> int:
     p.add_argument("--vex", help="fichier OpenVEX (CVE non applicables)")
     p.add_argument("--accept", help="fichier d'acceptations de risque (exceptions.json)")
     p.add_argument("--offline", action="store_true", help="n'utiliser que le cache local des sources")
+    p.add_argument("--version", action="version", version=f"check_sec {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("scan", help="collecter via SSH puis analyser")
@@ -146,6 +194,22 @@ def main(argv=None) -> int:
                    help="forced : clé restreinte côté serveur (recommandé) ; push : script via stdin, sans sudo")
     s.add_argument("--timeout", type=int, default=900)
     s.set_defaults(fn=cmd_scan)
+
+    sa = sub.add_parser("scan-all", help="auditer tous les serveurs d'un inventaire CSV")
+    sa.add_argument("inventory", help="inventaire CSV (hote;adresse;zone;criticite;proprietaire;role;utilisateur;port)")
+    sa.add_argument("--user", default="audit")
+    sa.add_argument("--port", type=int, default=22)
+    sa.add_argument("--identity", "-i")
+    sa.add_argument("--mode", choices=["forced", "push"], default="forced")
+    sa.add_argument("--timeout", type=int, default=900)
+    sa.add_argument("--max-age", type=float, default=8, help="âge (jours) au-delà duquel un audit est périmé")
+    sa.set_defaults(fn=cmd_scan_all)
+
+    pe = sub.add_parser("perimetre", help="vue consolidée du périmètre à partir des rapports")
+    pe.add_argument("--inventory", "--inventaire", help="inventaire CSV (recommandé)")
+    pe.add_argument("--reports", help="dossier des rapports (défaut : --out)")
+    pe.add_argument("--max-age", type=float, default=8, help="âge (jours) au-delà duquel un audit est périmé")
+    pe.set_defaults(fn=cmd_perimeter)
 
     a = sub.add_parser("analyze", help="analyser une collecte existante")
     a.add_argument("file")

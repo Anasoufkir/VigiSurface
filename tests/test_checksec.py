@@ -202,6 +202,62 @@ class TestReportSafety(unittest.TestCase):
         self.assertEqual(cli._safe("../../etc/passwd"), ".._.._etc_passwd")
 
 
+class TestPerimeter(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone
+        from checksec import perimeter
+        self.perimeter = perimeter
+        self.tmp = tempfile.mkdtemp()
+        r = engine.run(parse(demo.current_collection()), feeds(self.tmp))
+        self.rep = os.path.join(self.tmp, "reports")
+        os.makedirs(self.rep)
+        with open(os.path.join(self.rep, "srv-demo-web01-1.json"), "w") as fh:
+            fh.write(report.to_json(r))
+        other = json.loads(report.to_json(r))
+        other.update(host="srv-inconnu", verdict="green")
+        with open(os.path.join(self.rep, "srv-inconnu-1.json"), "w") as fh:
+            json.dump(other, fh)
+        self.now = datetime(2099, 2, 21, tzinfo=timezone.utc)
+
+    def _inv(self, text):
+        path = os.path.join(self.tmp, "inv.csv")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return self.perimeter.load_inventory(path)
+
+    def test_inventory_both_separators(self):
+        a = self._inv("# commentaire\nhote;adresse;zone\nweb;10.0.0.1;DMZ\n")
+        b = self._inv("hote,adresse,zone\nweb,10.0.0.1,DMZ\n")
+        self.assertEqual(a[0]["zone"], "DMZ")
+        self.assertEqual(a, b)
+
+    def test_statuses_and_matrices(self):
+        inv = self._inv("hote;zone;criticite\nsrv-demo-web01;DMZ;critique\nsrv-db;interne;haute\n")
+        p = self.perimeter.build(inv, self.perimeter.latest_reports(self.rep), now=self.now)
+        st = {h["host"]: h["status"] for h in p["hosts"]}
+        self.assertEqual(st, {"srv-demo-web01": "red", "srv-db": "never", "srv-inconnu": "unlisted"})
+        self.assertEqual(p["kpi"]["coverage_pct"], 50)
+        ports = {e["port"]: e for e in p["exposure"]}
+        self.assertIn("4444", ports)
+        self.assertNotIn("5432", ports)       # PostgreSQL n'écoute que sur localhost
+        ids = {a["identity"] for a in p["access"]}
+        self.assertIn("sysbackup", ids)
+
+    def test_stale_audit(self):
+        from datetime import datetime, timezone
+        inv = self._inv("hote\nsrv-demo-web01\n")
+        reps = self.perimeter.latest_reports(self.rep)
+        reps["srv-demo-web01"]["verdict"] = "orange"
+        p = self.perimeter.build(inv, reps, max_age_days=8, now=datetime(2099, 4, 1, tzinfo=timezone.utc))
+        self.assertEqual(p["hosts"][0]["status"], "stale")
+
+    def test_html_escaped(self):
+        inv = self._inv("hote;proprietaire\nsrv-demo-web01;<script>x</script>\n")
+        p = self.perimeter.build(inv, self.perimeter.latest_reports(self.rep), now=self.now)
+        html = self.perimeter.to_html(p, self.tmp)
+        self.assertNotIn("<script>x", html)
+
+
 class TestCollectorScript(unittest.TestCase):
     def test_collector_is_read_only(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "collector", "audit-collect.sh")

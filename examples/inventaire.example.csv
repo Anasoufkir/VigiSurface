@@ -1,0 +1,7 @@
+# Inventaire du périmètre — une ligne par serveur. Séparateur ; (ouverture directe dans Excel).
+# hote = nom renvoyé par la commande `hostname` sur le serveur (sert au rapprochement avec les rapports)
+# criticite : critique | haute | moyenne | basse     zone : libre (Internet, DMZ, interne, admin…)
+hote;adresse;zone;criticite;proprietaire;role;utilisateur;port
+srv-demo-web01;10.10.1.21;DMZ;critique;Équipe Web;Frontal web public;audit;22
+srv-demo-db01;10.10.2.11;interne;critique;Équipe Data;Base PostgreSQL;audit;22
+srv-demo-bastion;10.10.0.5;admin;haute;Équipe Infra;Bastion d'administration;audit;22

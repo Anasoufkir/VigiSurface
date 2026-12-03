@@ -1,0 +1,264 @@
+{
+  "generated_at": "2099-02-21T09:00:00Z",
+  "max_age_days": 8,
+  "kpi": {
+    "inventoried": 3,
+    "covered": 1,
+    "coverage_pct": 33,
+    "never": 2,
+    "stale": 0,
+    "unlisted": 0,
+    "red": 1,
+    "orange": 0,
+    "green": 0,
+    "incomplete": 0,
+    "p1": 2,
+    "kev": 1,
+    "exposed_services": 4,
+    "no_baseline": 0
+  },
+  "hosts": [
+    {
+      "host": "srv-demo-web01",
+      "inventory": {
+        "hote": "srv-demo-web01",
+        "adresse": "10.10.1.21",
+        "zone": "DMZ",
+        "criticite": "critique",
+        "proprietaire": "Équipe Web",
+        "role": "Frontal web public",
+        "utilisateur": "audit",
+        "port": "22"
+      },
+      "listed": true,
+      "report": "examples/rapport-demo.json",
+      "verdict": "red",
+      "age_days": 1.0,
+      "analyzed_at": "2099-02-21T09:00:00Z",
+      "os": "Debian GNU/Linux 12 (bookworm)",
+      "kernel": "6.1.0-18-amd64",
+      "p1": 2,
+      "p2": 2,
+      "vulns": 6,
+      "kev": 1,
+      "compromise": 4,
+      "drift": 8,
+      "patch": 3,
+      "complete": true,
+      "baseline": true,
+      "exposure": [
+        {
+          "proto": "tcp",
+          "address": "0.0.0.0",
+          "port": "22",
+          "process": "sshd",
+          "exe": "/usr/sbin/sshd",
+          "package": "openssh-server",
+          "source": "openssh",
+          "public": true
+        },
+        {
+          "proto": "tcp",
+          "address": "0.0.0.0",
+          "port": "80",
+          "process": "nginx",
+          "exe": "/usr/sbin/nginx",
+          "package": "nginx",
+          "source": "nginx",
+          "public": true
+        },
+        {
+          "proto": "tcp",
+          "address": "0.0.0.0",
+          "port": "443",
+          "process": "nginx",
+          "exe": "/usr/sbin/nginx",
+          "package": "nginx",
+          "source": "nginx",
+          "public": true
+        },
+        {
+          "proto": "tcp",
+          "address": "0.0.0.0",
+          "port": "4444",
+          "process": "kworkerd",
+          "exe": "/var/tmp/.font-unix/kworkerd",
+          "package": "",
+          "source": "",
+          "public": true
+        }
+      ],
+      "access": {
+        "uid0": [
+          "root",
+          "sysbackup"
+        ],
+        "interactive_users": [
+          "audit",
+          "deploy",
+          "postgres",
+          "root",
+          "sysbackup"
+        ],
+        "priv_groups": {
+          "root": [],
+          "sudo": [
+            "deploy"
+          ],
+          "adm": []
+        },
+        "sudo_rules": {
+          "/etc/sudoers": [
+            "%sudo ALL=(ALL:ALL) ALL",
+            "root ALL=(ALL:ALL) ALL"
+          ],
+          "/etc/sudoers.d/50-audit": [
+            "audit ALL=(root) NOPASSWD: /usr/local/sbin/audit-collect"
+          ],
+          "/etc/sudoers.d/90-backup": [
+            "sysbackup ALL=(ALL) NOPASSWD: ALL"
+          ]
+        },
+        "ssh_keys": [
+          {
+            "user": "audit",
+            "file": "/home/audit/.ssh/authorized_keys",
+            "fingerprint": "SHA256:DEMOauditKEYfingerprint0000000000000000000"
+          },
+          {
+            "user": "deploy",
+            "file": "/home/deploy/.ssh/authorized_keys",
+            "fingerprint": "SHA256:DEMOdeployKEYfingerprint000000000000000000"
+          },
+          {
+            "user": "root",
+            "file": "/root/.ssh/authorized_keys",
+            "fingerprint": "SHA256:DEMOunknownKEYfingerprint00000000000000000"
+          }
+        ]
+      },
+      "status": "red"
+    },
+    {
+      "host": "srv-demo-db01",
+      "inventory": {
+        "hote": "srv-demo-db01",
+        "adresse": "10.10.2.11",
+        "zone": "interne",
+        "criticite": "critique",
+        "proprietaire": "Équipe Data",
+        "role": "Base PostgreSQL",
+        "utilisateur": "audit",
+        "port": "22"
+      },
+      "listed": true,
+      "report": null,
+      "status": "never"
+    },
+    {
+      "host": "srv-demo-bastion",
+      "inventory": {
+        "hote": "srv-demo-bastion",
+        "adresse": "10.10.0.5",
+        "zone": "admin",
+        "criticite": "haute",
+        "proprietaire": "Équipe Infra",
+        "role": "Bastion d'administration",
+        "utilisateur": "audit",
+        "port": "22"
+      },
+      "listed": true,
+      "report": null,
+      "status": "never"
+    }
+  ],
+  "exposure": [
+    {
+      "proto": "tcp",
+      "port": "22",
+      "services": [
+        "sshd"
+      ],
+      "hosts": [
+        "srv-demo-web01"
+      ]
+    },
+    {
+      "proto": "tcp",
+      "port": "80",
+      "services": [
+        "nginx"
+      ],
+      "hosts": [
+        "srv-demo-web01"
+      ]
+    },
+    {
+      "proto": "tcp",
+      "port": "443",
+      "services": [
+        "nginx"
+      ],
+      "hosts": [
+        "srv-demo-web01"
+      ]
+    },
+    {
+      "proto": "tcp",
+      "port": "4444",
+      "services": [
+        "kworkerd"
+      ],
+      "hosts": [
+        "srv-demo-web01"
+      ]
+    }
+  ],
+  "access": [
+    {
+      "identity": "%sudo",
+      "hosts": {
+        "srv-demo-web01": [
+          "sudo"
+        ]
+      }
+    },
+    {
+      "identity": "audit",
+      "hosts": {
+        "srv-demo-web01": [
+          "clé SSH SHA256:DEMOauditKEYf…",
+          "sudo NOPASSWD"
+        ]
+      }
+    },
+    {
+      "identity": "deploy",
+      "hosts": {
+        "srv-demo-web01": [
+          "clé SSH SHA256:DEMOdeployKEY…",
+          "groupe sudo"
+        ]
+      }
+    },
+    {
+      "identity": "root",
+      "hosts": {
+        "srv-demo-web01": [
+          "UID 0",
+          "clé SSH SHA256:DEMOunknownKE…",
+          "sudo"
+        ]
+      }
+    },
+    {
+      "identity": "sysbackup",
+      "hosts": {
+        "srv-demo-web01": [
+          "UID 0",
+          "sudo NOPASSWD"
+        ]
+      }
+    }
+  ]
+}

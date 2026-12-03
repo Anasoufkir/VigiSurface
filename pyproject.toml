@@ -1,6 +1,11 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "checksec"
-version = "1.0.0"
+version = "1.2.0"
+readme = "README.md"
 description = "Audit de sécurité sans agent (SSH, lecture seule) pour serveurs Linux de production"
 requires-python = ">=3.8"
 dependencies = []
