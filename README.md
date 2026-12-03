@@ -5,11 +5,11 @@
 **Audit de sécurité sans agent pour serveurs Linux de production**
 SSH en lecture seule · CVE priorisées par le risque réel · détection de compromission · cartographie du périmètre
 
-![version](https://img.shields.io/badge/version-1.3.0-1f5fbf)
+![version](https://img.shields.io/badge/version-1.4.0-1f5fbf)
 ![python](https://img.shields.io/badge/python-%E2%89%A5%203.8-3776ab)
 ![dépendances](https://img.shields.io/badge/d%C3%A9pendances-aucune-2e7d32)
 ![agent](https://img.shields.io/badge/agent-aucun-2e7d32)
-![tests](https://img.shields.io/badge/tests-24%20OK-2e7d32)
+![tests](https://img.shields.io/badge/tests-28%20OK-2e7d32)
 
 </div>
 
@@ -22,11 +22,12 @@ SSH en lecture seule · CVE priorisées par le risque réel · détection de com
 3. [Démarrage en 5 minutes](#démarrage-en-5-minutes)
 4. [Mise en production](#mise-en-production)
 5. [Tracer le périmètre de sécurité](#tracer-le-périmètre-de-sécurité)
-6. [Sources des données et confidentialité](#sources-des-données-et-confidentialité)
-7. [Compatibilité](#compatibilité)
-8. [Versions](#versions)
-9. [Documentation](#documentation)
-10. [Structure du dépôt](#structure-du-dépôt)
+6. [Veille quotidienne des failles](#veille-quotidienne-des-failles)
+7. [Sources des données et confidentialité](#sources-des-données-et-confidentialité)
+8. [Compatibilité](#compatibilité)
+9. [Versions](#versions)
+10. [Documentation](#documentation)
+11. [Structure du dépôt](#structure-du-dépôt)
 
 ---
 
@@ -132,7 +133,7 @@ Résumé — le détail pas à pas est dans **[docs/installation.md](docs/instal
 | 3 | Bastion | Enregistrer la clé d'hôte : `ssh-keyscan srv01 >> ~/.ssh/known_hosts` |
 | 4 | Bastion | Premier audit : `python3 -m checksec scan srv01 -i ~/.ssh/checksec_ed25519` |
 | 5 | Bastion | Serveur jugé sain → valider la référence : `python3 -m checksec baseline reports/srv01-….collect.txt --note "…"` |
-| 6 | Bastion | Planifier : `python3 -m checksec scan-all inventaire.csv -i ~/.ssh/checksec_ed25519` (cron hebdomadaire) |
+| 6 | Bastion | Planifier l'audit hebdomadaire et la veille quotidienne : [docs/veille.md](docs/veille.md) |
 
 Retrait complet du serveur : `sudo ./deploy/uninstall-on-server.sh`.
 
@@ -157,6 +158,30 @@ python3 -m checksec scan-all inventaire.csv -i ~/.ssh/checksec_ed25519
 
 Méthode complète (classification, cycle de pilotage, délais de correction, indicateurs, gouvernance) :
 **[docs/perimetre.md](docs/perimetre.md)**.
+
+---
+
+## Veille quotidienne des failles
+
+**Gratuit, sans service externe obligatoire** : un cron sur le bastion réanalyse chaque jour les dernières collectes
+avec les sources du jour, **sans se reconnecter aux serveurs**, et ne prévient que de ce qui est **nouveau**.
+
+| Vous êtes prévenu quand… | Exemple |
+|---|---|
+| une faille de vos serveurs devient **exploitée** (CISA KEV) | « La CVE OpenSSH de srv01 est maintenant exploitée » |
+| une **nouvelle CVE** touche un paquet installé | Nouvel avis Debian pour PostgreSQL |
+| la **priorité monte** ou l'**EPSS bondit** | P4 → P2 |
+| un **produit surveillé** (même absent des serveurs) a une faille exploitée | Fortinet, VPN, logiciel métier… |
+| une **source ne répond pas** ou un audit est trop ancien | Le silence n'est jamais pris pour « tout va bien » |
+
+Notification par **e-mail** (SMTP de l'entreprise) ou **webhook** Slack, Discord, Teams, Mattermost ; option pour
+masquer les noms de serveurs. Le lundi, un message est envoyé même sans changement : preuve que la veille tourne.
+
+```
+13 7 * * *  /opt/check_sec/deploy/cron/checksec-cron.sh veille >> /var/log/checksec/veille.log 2>&1
+```
+
+Mise en place en 15 minutes : **[docs/veille.md](docs/veille.md)**.
 
 ---
 
@@ -208,6 +233,7 @@ Détail : **[docs/sources-et-confidentialite.md](docs/sources-et-confidentialite
 
 | Version | Date | Contenu principal | Collecteur | Analyseur |
 |---|---|---|:-:|:-:|
+| **[1.4.0](CHANGELOG.md#140--2026-12-03)** | 2026-12-03 | Veille quotidienne gratuite : nouvelles failles uniquement, e-mail / Slack / Discord / Teams, lanceur cron | 1.0.0 | 1.4.0 |
 | **[1.3.0](CHANGELOG.md#130--2026-12-03)** | 2026-12-03 | Sources officielles traçables pour chaque CVE, résultats privés (fichiers 0600) | 1.0.0 | 1.3.0 |
 | **[1.2.0](CHANGELOG.md#120--2026-12-03)** | 2026-12-03 | Périmètre : `scan-all`, `perimetre`, matrices d'exposition et d'accès, documentation restructurée | 1.0.0 | 1.2.0 |
 | **[1.1.0](CHANGELOG.md#110--2026-12-03)** | 2026-12-03 | Laboratoire Docker (Linux + Windows), verdict NON CONCLUANT, corrections | 1.0.0 | 1.1.0 |
@@ -224,6 +250,7 @@ Détail complet : **[CHANGELOG.md](CHANGELOG.md)**.
 | [docs/installation.md](docs/installation.md) | Mise en place pas à pas : laboratoire, bastion, serveurs, planification, mise à jour, retrait |
 | [docs/utilisation.md](docs/utilisation.md) | Commandes et options, lecture d'un rapport, priorités P1–P4, exceptions VEX, sorties |
 | [docs/perimetre.md](docs/perimetre.md) | Méthode pour tracer et piloter le périmètre de sécurité |
+| [docs/veille.md](docs/veille.md) | Veille quotidienne gratuite : cron, notifications, réaction aux alertes, abonnements utiles |
 | [docs/sources-et-confidentialite.md](docs/sources-et-confidentialite.md) | D'où viennent les données, comment vérifier un résultat, ce qui sort (ou non) de votre infrastructure |
 | [docs/modele-de-menace.md](docs/modele-de-menace.md) | Choix de sécurité, indicateurs ATT&CK, limites assumées |
 | [docs/depannage.md](docs/depannage.md) | Problèmes fréquents et solutions |
@@ -249,11 +276,13 @@ check_sec/
 │   ├── engine.py               Orchestration et verdict
 │   ├── report.py               Rapport HTML autonome + JSON
 │   ├── perimeter.py            Vue consolidée du périmètre
+│   ├── veille.py               Veille quotidienne : nouveautés uniquement, notifications
 │   ├── sources.py              Origine des données et liens vers les avis officiels
 │   ├── privacy.py              Confidentialité : fichiers 0600, ce qui est envoyé ou non
 │   ├── cvss.py                 Calcul CVSS 3.x
 │   └── demo.py                 Scénario de démonstration (données fictives)
 ├── deploy/                     Installation / retrait sur un serveur audité
+│   └── cron/                   Lanceur des tâches planifiées, configuration, crontab d'exemple
 ├── lab/
 │   ├── docker/                 Laboratoire bastion + cible (demo.sh, demo.ps1)
 │   └── make-lab-vulnerable.sh  Variante sur VM Debian jetable

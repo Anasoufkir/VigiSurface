@@ -25,6 +25,7 @@ Toutes les commandes se lancent depuis le dossier `check_sec` du bastion : `pyth
 | `analyze FICHIER` | Réanalyse une collecte déjà récupérée (ex. après mise à jour des sources) | `analyze reports/srv01-….collect.txt` |
 | `baseline FICHIER` | Valide une collecte comme référence | `baseline reports/srv01-….collect.txt --note "SEC-12"` |
 | `perimetre` | Vue consolidée à partir des rapports existants | `perimetre --inventaire inventaire.csv` |
+| `veille` | Nouvelles failles uniquement, sans accès aux serveurs, avec notification ([détail](veille.md)) | `veille --surveiller surveillance.txt --mail-to secu@exemple.fr` |
 
 **Options de `scan` / `scan-all`**
 

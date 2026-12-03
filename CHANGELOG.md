@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 | Version | Date | Type | Résumé | Collecteur | Analyseur | Compatibilité des données |
 |---|---|---|---|:-:|:-:|---|
+| [1.4.0](#140--2026-12-03) | 2026-12-03 | Mineure | Veille quotidienne gratuite et notifications | 1.0.0 | 1.4.0 | Compatible 1.3 ; la veille utilise les collectes existantes |
 | [1.3.0](#130--2026-12-03) | 2026-12-03 | Mineure | Sources officielles traçables pour chaque CVE, résultats privés | 1.0.0 | 1.3.0 | Compatible 1.2 ; réanalyser (`analyze`) une collecte pour obtenir les liens de sources |
 | [1.2.0](#120--2026-12-03) | 2026-12-03 | Mineure | Cartographie du périmètre, audit d'inventaire, documentation restructurée | 1.0.0 | 1.2.0 | Collectes et références 1.0 compatibles ; les rapports antérieurs n'alimentent pas les matrices d'exposition et d'accès |
 | [1.1.0](#110--2026-12-03) | 2026-12-03 | Mineure | Laboratoire Docker (Linux + Windows), verdict NON CONCLUANT, corrections | 1.0.0 | 1.1.0 | Compatible 1.0 |
@@ -17,6 +18,24 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 **Mettre à jour le collecteur sur les serveurs** n'est nécessaire que lorsque la colonne *Collecteur* change
 (voir [docs/installation.md](docs/installation.md#mettre-à-jour)). Jusqu'ici : jamais depuis 1.0.0.
+
+---
+
+## [1.4.0] — 2026-12-03
+
+### Ajouté
+| Élément | Détail |
+|---|---|
+| `checksec veille` | Réanalyse quotidienne des dernières collectes avec les sources du jour, **sans accès aux serveurs**. Ne signale que les changements : nouvelle CVE, CVE devenue exploitée (KEV), priorité relevée, EPSS en forte hausse, CVE résolue. |
+| Produits surveillés | `--surveiller` : nouvelles failles exploitées (KEV) pour des éditeurs ou produits choisis, même absents des serveurs. Modèle : `examples/surveillance.example.txt`. |
+| Notifications gratuites | E-mail (SMTP, STARTTLS ou SSL) et webhooks Slack / Mattermost, Discord, Teams (carte adaptative), JSON. Option `--masquer-hotes`. Secrets uniquement par variables d'environnement. |
+| Fiabilité | Sources injoignables, audits trop anciens ou absence de collecte sont **notifiés** ; l'état n'est mis à jour que sur une analyse complète. Résumé quotidien conservé en privé. |
+| Lanceur cron | `deploy/cron/checksec-cron.sh scan\|veille`, configuration `checksec.env.example` (refus si droits ≠ 600), `crontab.example`, message de bon fonctionnement chaque lundi. |
+| Documentation | `docs/veille.md` : mise en place, choix du canal, réaction aux alertes, abonnements de la communauté. |
+| Tests | Scénario sur deux jours, sources coupées, première exécution incomplète, webhook et e-mail (28 tests). |
+
+### Modifié
+- Le catalogue KEV en cache conserve l'éditeur et le produit (nécessaire aux produits surveillés).
 
 ---
 

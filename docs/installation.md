@@ -164,10 +164,8 @@ python3 -m checksec scan-all inventaire.csv -i ~/.ssh/checksec_ed25519
 Chaque serveur est audité, les échecs sont listés sans interrompre la suite, puis la vue du périmètre
 `reports/perimetre-<date>.html` est générée (avec un `.csv` pour Excel).
 
-**7.3 Planifier** (exemple : chaque lundi à 6 h 12, sur le bastion — `crontab -e`) :
-```
-12 6 * * 1  cd /opt/check_sec && python3 -m checksec scan-all inventaire.csv -i /home/admin/.ssh/checksec_ed25519 >> /var/log/checksec.log 2>&1
-```
+**7.3 Planifier** l'audit hebdomadaire et la veille quotidienne des nouvelles failles, avec le lanceur
+`deploy/cron/checksec-cron.sh` : voir **[veille.md](veille.md#2-mise-en-place-en-15-minutes)**.
 
 | Code de sortie de `scan-all` | Signification |
 |:-:|---|
