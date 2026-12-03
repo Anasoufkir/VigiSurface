@@ -1,0 +1,12 @@
+[project]
+name = "checksec"
+version = "1.0.0"
+description = "Audit de sécurité sans agent (SSH, lecture seule) pour serveurs Linux de production"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+checksec = "checksec.cli:main"
+
+[tool.setuptools]
+packages = ["checksec"]
