@@ -1,2 +1,2 @@
 """check_sec — audit de sécurité sans agent pour serveurs Linux de production."""
-__version__ = "1.2.0"
+__version__ = "1.3.0"

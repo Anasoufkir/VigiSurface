@@ -50,6 +50,8 @@ services:
       - cache:/cache
     environment:
       CHECKSEC_OPTS: ${CHECKSEC_OPTS:-}
+      # Laboratoire uniquement : rapports lisibles depuis la machine hôte (en production : fichiers 0600)
+      CHECKSEC_PRIVATE: "0"
     depends_on:
       - target
     profiles: ["tools"]     # lancé à la demande : docker compose run --rm bastion …

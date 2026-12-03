@@ -17,6 +17,7 @@ import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
+from . import privacy
 from .report import CSS, _e
 
 INVENTORY_FIELDS = ["hote", "adresse", "zone", "criticite", "proprietaire", "role", "utilisateur", "port"]
@@ -229,7 +230,8 @@ def to_html(p: Dict, out_dir: str) -> str:
         + "</td></tr>" for a in p["access"])
 
     return (f'<!doctype html><html lang="fr"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>Périmètre check_sec</title>'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">'
+            f'<title>Périmètre check_sec</title>'
             f'<style>{CSS}</style></head><body><main>'
             f'<h1>Périmètre de sécurité</h1><div class="muted">Généré le {_e(p["generated_at"])} · '
             f'audit considéré périmé au-delà de {p["max_age_days"]:g} jours</div>'
@@ -258,17 +260,17 @@ def to_html(p: Dict, out_dir: str) -> str:
             'audit plus ancien que le seuil.</li>'
             '<li><b>Hors inventaire</b> : audité mais non déclaré — à rattacher à un propriétaire ou à décommissionner.</li>'
             '<li>Les serveurs sont triés par urgence, puis par criticité déclarée.</li></ul></div>'
+            '<div class="card privacy"><b>Confidentialité</b> — vue produite et conservée uniquement sur le bastion, '
+            'lisible par le seul compte qui l\'a générée (fichiers 0600). Elle liste des comptes, des ports et des '
+            'faiblesses : ne pas la publier ni la stocker sur un partage ouvert.</div>'
             '</main></body></html>')
 
 
 def write(p: Dict, out_dir: str) -> str:
-    os.makedirs(out_dir, exist_ok=True)
+    privacy.private_dir(out_dir)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     base = os.path.join(out_dir, f"perimetre-{stamp}")
-    with open(base + ".html", "w", encoding="utf-8") as fh:
-        fh.write(to_html(p, out_dir))
-    with open(base + ".csv", "w", encoding="utf-8-sig", newline="") as fh:   # BOM : ouverture directe dans Excel
-        fh.write(to_csv(p))
-    with open(base + ".json", "w", encoding="utf-8") as fh:
-        json.dump(p, fh, indent=2, ensure_ascii=False, default=list)
+    privacy.write_private(base + ".html", to_html(p, out_dir))
+    privacy.write_private(base + ".csv", to_csv(p), encoding="utf-8-sig", newline="")   # BOM : ouverture dans Excel
+    privacy.write_private(base + ".json", json.dumps(p, indent=2, ensure_ascii=False, default=list))
     return base

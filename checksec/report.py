@@ -9,6 +9,9 @@ import json
 from html import escape
 from typing import Dict, List
 
+from .privacy import NEVER_SENT, SENT
+from .sources import REFERENCES
+
 CAT_FR = {"compromise": "Indicateurs de compromission", "drift": "Écarts par rapport à la référence",
           "patch": "Correctifs installés mais non actifs", "hardening": "Configuration à risque",
           "vuln": "Vulnérabilités (CVE) applicables", "coverage": "Couverture et limites de l'analyse"}
@@ -46,6 +49,8 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--mute
 .tag.kev{background:var(--red);color:#fff}.tag.exp{background:var(--orange);color:#fff}
 .reco{border-left:3px solid var(--accent);padding-left:10px;margin-top:8px}
 ul.clean{margin:6px 0;padding-left:20px}.accepted{opacity:.75}
+.src{font-size:12px;margin-top:6px;color:var(--muted);line-height:1.5}.src a{color:var(--accent)}
+.privacy{border-left:4px solid var(--green)}
 .banner{background:var(--orange-bg);border:1px dashed var(--orange);padding:8px 12px;border-radius:8px;margin-bottom:12px}
 """
 
@@ -74,6 +79,18 @@ def _finding(f: Dict) -> str:
             + acc + f'<p class="muted" style="font-size:12px">clé : <code>{_e(f["key"])}</code></p></div></details>')
 
 
+def _links(x: Dict) -> str:
+    """Liens de vérification vers les avis officiels : chaque CVE est traçable jusqu'à sa source."""
+    links = x.get("links") or []
+    if not links:
+        return ""
+    a = " · ".join(f'<a href="{_e(l["url"])}" rel="noopener noreferrer" target="_blank">{_e(l["label"])}</a>'
+                   for l in links)
+    origin = f'avis de la distribution ({_e(x.get("source"))}) via OSV' if x.get("source") else "OSV"
+    cvss = f' · CVSS issu de {_e(x["cvss_from"])}' if x.get("cvss_from") else ""
+    return (f'<div class="src">Source : {origin}{cvss}<br>Vérifier : {a}</div>')
+
+
 def _vuln_table(vs: List[Dict]) -> str:
     if not vs:
         return '<p class="muted">Aucune CVE applicable dans les sources consultées.</p>'
@@ -91,7 +108,8 @@ def _vuln_table(vs: List[Dict]) -> str:
         cv = f'{x["cvss"]:.1f}' if x.get("cvss") is not None else _e(x.get("severity_label") or "—")
         rows.append(
             f'<tr class="{"accepted" if f.get("accepted") else ""}"><td><b>{_e(x["priority"])}</b></td>'
-            f'<td><b>{_e(x["cve"])}</b><br><span class="muted" style="font-size:12px">{_e((f["detail"] or "")[:140])}</span></td>'
+            f'<td><b>{_e(x["cve"])}</b><br><span class="muted" style="font-size:12px">{_e((f["detail"] or "")[:140])}</span>'
+            + _links(x) + '</td>'
             f'<td>{_e(x["package"])}<br><code>{_e(x["version"])}</code></td>'
             f'<td>{"<code>" + _e(x["fixed"]) + "</code>" if x.get("fixed") else "<i>aucun</i>"}</td>'
             f'<td>{cv}</td><td>{epss}</td><td>{tags}<br><span class="muted" style="font-size:12px">{_e(x["priority_reason"])}</span>'
@@ -112,7 +130,7 @@ def render_html(r: Dict, demo: bool = False) -> str:
 
     parts = [f'<!doctype html><html lang="fr"><head><meta charset="utf-8">'
              f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-             f'<title>check_sec — {_e(r["host"])}</title><style>{CSS}</style></head><body><main>']
+             f'<meta name="referrer" content="no-referrer"><title>check_sec — {_e(r["host"])}</title><style>{CSS}</style></head><body><main>']
     if demo:
         parts.append('<div class="banner"><b>Données de démonstration</b> — serveur fictif, CVE fictives '
                      '(CVE-2099-*). Aucune donnée réelle.</div>')
@@ -191,12 +209,28 @@ def render_html(r: Dict, demo: bool = False) -> str:
                  + "".join(_finding(f) for f in cov))
 
     # ---- traçabilité
-    parts.append('<h2>Sources et traçabilité</h2><div class="table-wrap"><table><thead><tr><th>Source</th>'
-                 '<th>Données au</th><th>Mode</th><th>Remarques</th></tr></thead><tbody>'
-                 + "".join(f'<tr><td>{_e(s["name"])}</td><td>{_e(s["data_as_of"] or "—")}</td>'
-                           f'<td>{_e(", ".join(s["modes"]))}</td><td>{_e("; ".join(s["errors"]))}</td></tr>'
+    parts.append('<h2>Sources et traçabilité</h2><p class="muted">Chaque résultat repose sur des sources publiques '
+                 'identifiées et datées ; chaque CVE ci-dessus renvoie vers son avis officiel.</p>'
+                 '<div class="table-wrap"><table><thead><tr><th>Source</th><th>Publiée par</th><th>Utilisée pour</th>'
+                 '<th>Données au</th><th>Mode</th></tr></thead><tbody>'
+                 + "".join(f'<tr><td><b>{_e(s["name"])}</b><br><a href="{_e(s.get("url", ""))}" rel="noopener noreferrer" '
+                           f'target="_blank" style="font-size:12px">{_e(s.get("url", ""))}</a></td>'
+                           f'<td>{_e(s.get("publisher", ""))}</td><td style="font-size:13px">{_e(s.get("role", ""))}</td>'
+                           f'<td>{_e(s["data_as_of"] or "—")}</td><td>{_e(", ".join(s["modes"]))}'
+                           + (f'<br><span class="muted" style="font-size:12px">{_e("; ".join(s["errors"]))}</span>'
+                              if s["errors"] else "") + '</td></tr>'
                            for s in r["sources"])
-                 + '</tbody></table></div>')
+                 + '</tbody></table></div>'
+                 '<details><summary><b>Référentiels utilisés</b></summary><div><ul class="clean">'
+                 + "".join(f'<li><b>{_e(ref["name"])}</b> — {_e(ref["publisher"])} : {_e(ref["role"])}</li>'
+                           for ref in REFERENCES)
+                 + '</ul></div></details>')
+    parts.append('<div class="card privacy"><b>Confidentialité</b><ul class="clean">'
+                 '<li>Ce rapport est produit et conservé <b>uniquement sur le bastion</b>, lisible par le seul compte '
+                 'qui a lancé l\'audit (fichiers 0600). Il ne contient aucune ressource externe et n\'est publié nulle part.</li>'
+                 + "".join(f'<li>Envoyé à <b>{_e(n)}</b> : {_e(w)}.</li>' for n, w in SENT)
+                 + f'<li><b>Jamais transmis</b> : {_e(NEVER_SENT)}.</li>'
+                 '<li>Mode <code>--offline</code> : aucune requête vers l\'extérieur.</li></ul></div>')
     col = r["collection"]
     b = r["baseline"]
     parts.append('<div class="card"><ul class="clean">'

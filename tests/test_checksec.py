@@ -258,6 +258,48 @@ class TestPerimeter(unittest.TestCase):
         self.assertNotIn("<script>x", html)
 
 
+class TestSourcesAndPrivacy(unittest.TestCase):
+    def test_each_cve_links_to_official_sources(self):
+        r = engine.run(parse(demo.current_collection()), feeds(tempfile.mkdtemp()))
+        nginx = next(f for f in r["findings"] if f["key"] == "vuln:nginx:CVE-2099-0002")
+        urls = [l["url"] for l in nginx["extra"]["links"]]
+        self.assertIn("https://osv.dev/vulnerability/DSA-9001-1", urls)
+        self.assertIn("https://security-tracker.debian.org/tracker/CVE-2099-0002", urls)
+        self.assertIn("https://nvd.nist.gov/vuln/detail/CVE-2099-0002", urls)
+        self.assertTrue(any("cisa.gov" in u for u in urls))          # KEV
+        self.assertEqual(nginx["extra"]["cvss_from"], "DSA-9001-1")
+        pubs = {s["name"]: s["publisher"] for s in r["sources"]}
+        self.assertIn("CISA", pubs["CISA KEV"])
+        html = report.render_html(r)
+        self.assertIn("security-tracker.debian.org", html)
+        self.assertIn("Confidentialité", html)
+
+    def test_outputs_are_private(self):
+        import stat
+        tmp = tempfile.mkdtemp()
+        out = os.path.join(tmp, "reports")
+        col = parse(demo.current_collection())
+        r = engine.run(col, feeds(tmp))
+        base = cli.write_outputs(r, col, out)
+        self.assertEqual(stat.S_IMODE(os.stat(out).st_mode), 0o700)
+        for ext in (".html", ".json", ".sbom.cdx.json", ".collect.txt"):
+            self.assertEqual(stat.S_IMODE(os.stat(base + ext).st_mode), 0o600, ext)
+        bpath = os.path.join(tmp, "bl", "x.json")
+        bl.save(bpath, col, r["_snapshot"])
+        self.assertEqual(stat.S_IMODE(os.stat(bpath).st_mode), 0o600)
+
+    def test_lab_can_disable_restriction(self):
+        import stat
+        os.environ["CHECKSEC_PRIVATE"] = "0"
+        try:
+            from checksec import privacy
+            path = os.path.join(tempfile.mkdtemp(), "f.txt")
+            privacy.write_private(path, "x")
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o644)
+        finally:
+            del os.environ["CHECKSEC_PRIVATE"]
+
+
 class TestCollectorScript(unittest.TestCase):
     def test_collector_is_read_only(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "collector", "audit-collect.sh")

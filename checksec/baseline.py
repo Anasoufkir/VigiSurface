@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
+from . import privacy
 from .collection import Collection
 from .findings import Finding
 from .inventory import Package
@@ -52,12 +53,11 @@ def snapshot(col: Collection, pkgs: List[Package]) -> Dict:
 
 
 def save(path: str, col: Collection, snap: Dict, note: str = "") -> None:
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    privacy.private_dir(os.path.dirname(os.path.abspath(path)))
     doc = {"host": col.hostname, "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "collected_at": col.meta.get("collected_at"), "collection_sha256": col.sha256,
            "note": note, "snapshot": snap}
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2, ensure_ascii=False, sort_keys=True)
+    privacy.write_private(path, json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=True))
 
 
 def load(path: str) -> Optional[Dict]:

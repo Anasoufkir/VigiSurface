@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 from . import __version__
 from . import baseline as bl
-from . import engine, perimeter, report
+from . import engine, perimeter, privacy, report
 from .collection import Collection, load, parse
 from .feeds import Feeds
 
@@ -62,17 +62,14 @@ def ssh_collect(args) -> str:
 
 
 def write_outputs(result, col: Collection, out_dir: str, demo: bool = False) -> str:
-    os.makedirs(out_dir, exist_ok=True)
+    # Résultats sensibles : lisibles uniquement par le compte qui lance l'audit (voir privacy.py)
+    privacy.private_dir(out_dir)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     base = os.path.join(out_dir, f"{_safe(result['host'])}-{stamp}")
-    with open(base + ".collect.txt", "w", encoding="utf-8") as fh:
-        fh.write(col.raw)
-    with open(base + ".json", "w", encoding="utf-8") as fh:
-        fh.write(report.to_json(result))
-    with open(base + ".sbom.cdx.json", "w", encoding="utf-8") as fh:
-        json.dump(result["_sbom"], fh, indent=1)
-    with open(base + ".html", "w", encoding="utf-8") as fh:
-        fh.write(report.render_html(result, demo=demo))
+    privacy.write_private(base + ".collect.txt", col.raw)
+    privacy.write_private(base + ".json", report.to_json(result))
+    privacy.write_private(base + ".sbom.cdx.json", json.dumps(result["_sbom"], indent=1))
+    privacy.write_private(base + ".html", report.render_html(result, demo=demo))
     return base
 
 
