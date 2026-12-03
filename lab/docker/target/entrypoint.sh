@@ -14,5 +14,5 @@ for _ in $(seq 1 120); do [ -s /keys/bastion.pub ] && break; sleep 1; done
 
 nginx || echo "[cible] nginx n'a pas démarré (le scan reste possible)"
 cron || true
-echo "[cible] prête"
+echo "[cible] prête (READY)"
 exec /usr/sbin/sshd -D -e

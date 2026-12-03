@@ -13,7 +13,9 @@ COPY collector/ /opt/checksec/collector/
 COPY deploy/ /opt/checksec/deploy/
 COPY lab/docker/target/entrypoint.sh /entrypoint.sh
 COPY lab/docker/target/compromise.sh /lab/compromise.sh
-RUN chmod 0755 /entrypoint.sh /lab/compromise.sh /opt/checksec/deploy/*.sh
+# Supprime d'éventuels retours chariot Windows (clone sous Windows) puis rend exécutable
+RUN sed -i 's/\r$//' /entrypoint.sh /lab/compromise.sh /opt/checksec/deploy/*.sh /opt/checksec/collector/*.sh \
+ && chmod 0755 /entrypoint.sh /lab/compromise.sh /opt/checksec/deploy/*.sh
 
 EXPOSE 22 80
 ENTRYPOINT ["/entrypoint.sh"]

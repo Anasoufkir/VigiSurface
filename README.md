@@ -124,6 +124,15 @@ Résultat attendu : 🔴 **ÉCART SUSPECT** avec, entre autres, binaire modifié
 depuis un répertoire caché, code chargé depuis /var/tmp puis effacé, cron `curl | bash`, clé SSH et règle sudo ajoutées.
 Rapports HTML dans `lab/docker/reports/`. Nettoyage : `./demo.sh --clean`.
 
+**Sous Windows** (PowerShell, avec Docker Desktop démarré) :
+```powershell
+cd lab\docker
+```
+```powershell
+powershell -ExecutionPolicy Bypass -File .\demo.ps1
+```
+Le dernier rapport s'ouvre automatiquement dans le navigateur. Nettoyage : ajouter `-Clean`.
+
 Commandes à l'unité :
 ```bash
 docker compose run --rm bastion scan

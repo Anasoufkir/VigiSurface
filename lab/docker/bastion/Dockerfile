@@ -9,7 +9,7 @@ WORKDIR /app
 COPY checksec/ /app/checksec/
 COPY collector/ /app/collector/
 COPY lab/docker/bastion/labctl.sh /usr/local/bin/labctl
-RUN chmod 0755 /usr/local/bin/labctl
+RUN sed -i 's/\r$//' /usr/local/bin/labctl /app/collector/*.sh && chmod 0755 /usr/local/bin/labctl
 
 ENTRYPOINT ["labctl"]
 CMD ["scan"]
