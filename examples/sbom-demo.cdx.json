@@ -1,0 +1,303 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "serialNumber": "urn:uuid:ebf64e94-6c12-4bfb-af71-729b62a5a73f",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2099-02-21T09:00:00Z",
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "name": "check_sec"
+    }
+   ]
+  },
+  "component": {
+   "type": "operating-system",
+   "name": "debian",
+   "version": "12",
+   "description": "Debian GNU/Linux 12 (bookworm)",
+   "properties": [
+    {
+     "name": "hostname",
+     "value": "srv-demo-web01"
+    }
+   ]
+  }
+ },
+ "components": [
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/bash@5.2.15-2%2Bb2?arch=amd64&distro=debian-12",
+   "name": "bash",
+   "version": "5.2.15-2+b2",
+   "purl": "pkg:deb/debian/bash@5.2.15-2%2Bb2?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "bash"
+    },
+    {
+     "name": "source-version",
+     "value": "5.2.15-2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/coreutils@9.1-1?arch=amd64&distro=debian-12",
+   "name": "coreutils",
+   "version": "9.1-1",
+   "purl": "pkg:deb/debian/coreutils@9.1-1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "coreutils"
+    },
+    {
+     "name": "source-version",
+     "value": "9.1-1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/procps@2%3A4.0.2-3?arch=amd64&distro=debian-12",
+   "name": "procps",
+   "version": "2:4.0.2-3",
+   "purl": "pkg:deb/debian/procps@2%3A4.0.2-3?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "procps"
+    },
+    {
+     "name": "source-version",
+     "value": "2:4.0.2-3"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u4?arch=amd64&distro=debian-12",
+   "name": "libc6",
+   "version": "2.36-9+deb12u4",
+   "purl": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u4?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "glibc"
+    },
+    {
+     "name": "source-version",
+     "value": "2.36-9+deb12u4"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/libssl3@3.0.11-1~deb12u2?arch=amd64&distro=debian-12",
+   "name": "libssl3",
+   "version": "3.0.11-1~deb12u2",
+   "purl": "pkg:deb/debian/libssl3@3.0.11-1~deb12u2?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "openssl"
+    },
+    {
+     "name": "source-version",
+     "value": "3.0.11-1~deb12u2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/openssl@3.0.11-1~deb12u2?arch=amd64&distro=debian-12",
+   "name": "openssl",
+   "version": "3.0.11-1~deb12u2",
+   "purl": "pkg:deb/debian/openssl@3.0.11-1~deb12u2?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "openssl"
+    },
+    {
+     "name": "source-version",
+     "value": "3.0.11-1~deb12u2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/nginx@1.22.1-9?arch=amd64&distro=debian-12",
+   "name": "nginx",
+   "version": "1.22.1-9",
+   "purl": "pkg:deb/debian/nginx@1.22.1-9?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "nginx"
+    },
+    {
+     "name": "source-version",
+     "value": "1.22.1-9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/nginx-common@1.22.1-9?arch=all&distro=debian-12",
+   "name": "nginx-common",
+   "version": "1.22.1-9",
+   "purl": "pkg:deb/debian/nginx-common@1.22.1-9?arch=all&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "nginx"
+    },
+    {
+     "name": "source-version",
+     "value": "1.22.1-9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/openssh-server@1%3A9.2p1-2%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "name": "openssh-server",
+   "version": "1:9.2p1-2+deb12u1",
+   "purl": "pkg:deb/debian/openssh-server@1%3A9.2p1-2%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "openssh"
+    },
+    {
+     "name": "source-version",
+     "value": "1:9.2p1-2+deb12u1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/openssh-client@1%3A9.2p1-2%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "name": "openssh-client",
+   "version": "1:9.2p1-2+deb12u1",
+   "purl": "pkg:deb/debian/openssh-client@1%3A9.2p1-2%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "openssh"
+    },
+    {
+     "name": "source-version",
+     "value": "1:9.2p1-2+deb12u1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/sudo@1.9.13p3-1%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "name": "sudo",
+   "version": "1.9.13p3-1+deb12u1",
+   "purl": "pkg:deb/debian/sudo@1.9.13p3-1%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "sudo"
+    },
+    {
+     "name": "source-version",
+     "value": "1.9.13p3-1+deb12u1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/curl@7.88.1-10%2Bdeb12u5?arch=amd64&distro=debian-12",
+   "name": "curl",
+   "version": "7.88.1-10+deb12u5",
+   "purl": "pkg:deb/debian/curl@7.88.1-10%2Bdeb12u5?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "curl"
+    },
+    {
+     "name": "source-version",
+     "value": "7.88.1-10+deb12u5"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/libcurl4@7.88.1-10%2Bdeb12u5?arch=amd64&distro=debian-12",
+   "name": "libcurl4",
+   "version": "7.88.1-10+deb12u5",
+   "purl": "pkg:deb/debian/libcurl4@7.88.1-10%2Bdeb12u5?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "curl"
+    },
+    {
+     "name": "source-version",
+     "value": "7.88.1-10+deb12u5"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/postgresql-15@15.6-0%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "name": "postgresql-15",
+   "version": "15.6-0+deb12u1",
+   "purl": "pkg:deb/debian/postgresql-15@15.6-0%2Bdeb12u1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "postgresql-15"
+    },
+    {
+     "name": "source-version",
+     "value": "15.6-0+deb12u1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/linux-image-6.1.0-18-amd64@6.1.76-1?arch=amd64&distro=debian-12",
+   "name": "linux-image-6.1.0-18-amd64",
+   "version": "6.1.76-1",
+   "purl": "pkg:deb/debian/linux-image-6.1.0-18-amd64@6.1.76-1?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "linux-signed-amd64"
+    },
+    {
+     "name": "source-version",
+     "value": "6.1.76+1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:deb/debian/linux-image-6.1.0-25-amd64@6.1.106-3?arch=amd64&distro=debian-12",
+   "name": "linux-image-6.1.0-25-amd64",
+   "version": "6.1.106-3",
+   "purl": "pkg:deb/debian/linux-image-6.1.0-25-amd64@6.1.106-3?arch=amd64&distro=debian-12",
+   "properties": [
+    {
+     "name": "source-package",
+     "value": "linux-signed-amd64"
+    },
+    {
+     "name": "source-version",
+     "value": "6.1.106+3"
+    }
+   ]
+  }
+ ]
+}

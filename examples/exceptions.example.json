@@ -1,0 +1,11 @@
+{
+  "accept": [
+    {
+      "key": "hardening:sshd:passwordauthentication",
+      "host": "srv-demo-web01",
+      "justification": "Migration vers authentification par clés planifiée (ticket SEC-142)",
+      "by": "Responsable infra (démo)",
+      "expires": "2099-03-31"
+    }
+  ]
+}

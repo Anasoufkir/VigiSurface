@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://example.invalid/vex/srv-demo-web01",
+  "author": "Équipe sécurité (démo)",
+  "timestamp": "2099-02-01T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2099-0006"
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/debian/curl"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "L'option de suivi des redirections n'est utilisée par aucun script du serveur.",
+      "expires": "2099-06-30"
+    }
+  ]
+}
