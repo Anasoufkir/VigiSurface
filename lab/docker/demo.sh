@@ -21,17 +21,24 @@ if [ "${1:-}" = "--clean" ]; then
 fi
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+die()  { printf '\n\033[31m✘ %s\033[0m\n' "$*"; exit 3; }
 
-step "0. Construction des images"
-"${DC[@]}" --profile tools build -q || exit 3
+step "Vérifications"
+command -v docker >/dev/null || die "Docker n'est pas installé (https://docs.docker.com/get-docker/)."
+docker info >/dev/null 2>&1 || die "Docker est installé mais ne tourne pas : lancez Docker Desktop (ou 'sudo systemctl start docker'), ou ajoutez votre utilisateur au groupe docker."
+docker compose version >/dev/null 2>&1 || die "Docker Compose v2 manquant ('docker compose'). Mettez Docker à jour."
+echo "✔ $(docker --version) — $(docker compose version --short 2>/dev/null)"
+
+step "0. Construction des images (première fois : 3 à 10 minutes, téléchargement de Debian et des paquets)"
+"${DC[@]}" --profile tools build || die "La construction a échoué (voir les messages ci-dessus)."
 mkdir -p reports baselines
 
-step "1. Démarrage de la cible (Debian 12 + SSH + nginx) et clé du bastion"
-"${DC[@]}" run --rm --no-deps bastion keygen
-"${DC[@]}" up -d target
+step "1. Démarrage de la cible (Debian 12 + SSH + nginx)"
+"${DC[@]}" up -d target || die "Impossible de démarrer la cible."
 ready=0
 for _ in $(seq 1 90); do "${DC[@]}" logs target 2>/dev/null | grep -q "prête" && { ready=1; break; }; sleep 1; done
-[ $ready = 1 ] || { echo "La cible n'a pas démarré :"; "${DC[@]}" logs --tail 20 target; exit 3; }
+[ $ready = 1 ] || { "${DC[@]}" logs --tail 30 target; die "La cible n'a pas démarré (journal ci-dessus)."; }
+"${DC[@]}" ps
 
 step "2. Premier scan SSH (lecture seule)"
 "${DC[@]}" run --rm bastion scan; [ $? -le 2 ] || { echo "Échec du scan"; exit 3; }
@@ -51,4 +58,6 @@ echo
 echo "Rapports : $(pwd)/reports/"
 ls -1t reports/*.html | head -2
 echo
+echo "La cible tourne toujours :  docker compose ps   |   journal : docker compose logs target"
+echo "Ouvrir le rapport : xdg-open (Linux) / open (macOS) / explorer.exe (WSL) sur le fichier .html ci-dessus"
 echo "Nettoyage : ./demo.sh --clean"

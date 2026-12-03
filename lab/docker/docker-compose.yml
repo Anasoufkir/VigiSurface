@@ -2,11 +2,23 @@
 # comme en production (compte audit, clé restreinte from=/command=, sudo limité au collecteur).
 #
 #   ./demo.sh            scénario complet : scan → référence → compromission → nouveau scan
+#   docker compose up -d démarre seulement la cible (la clé du bastion est créée automatiquement)
 #
 # Réseau isolé avec IP fixes : la clé n'est acceptée que depuis l'IP du bastion.
 name: checksec-lab
 
 services:
+  # Crée la clé SSH du bastion (une seule fois) avant le démarrage de la cible
+  keygen:
+    image: checksec-lab-bastion
+    build:
+      context: ../..
+      dockerfile: lab/docker/bastion/Dockerfile
+    command: ["keygen"]
+    network_mode: none
+    volumes:
+      - keys:/keys
+
   target:
     build:
       context: ../..
@@ -19,8 +31,12 @@ services:
       - keys:/keys
     environment:
       BASTION_IP: 172.28.0.10
+    depends_on:
+      keygen:
+        condition: service_completed_successfully
 
   bastion:
+    image: checksec-lab-bastion
     build:
       context: ../..
       dockerfile: lab/docker/bastion/Dockerfile
