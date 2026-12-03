@@ -1,0 +1,4 @@
+# Inventaire du laboratoire : la cible réelle + un serveur déclaré mais jamais audité (pour la démonstration)
+hote;adresse;zone;criticite;proprietaire;role;utilisateur;port
+srv-lab-web01;target;DMZ;critique;Équipe Web;Frontal web (labo);audit;22
+srv-lab-db01;db-labo-inexistant;interne;critique;Équipe Data;Base de données (non déployée dans le labo);audit;22

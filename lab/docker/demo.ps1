@@ -64,17 +64,20 @@ docker compose exec -T target /lab/compromise.sh
 Step "5. Nouveau scan"
 docker compose run --rm bastion scan
 $code = $LASTEXITCODE
+
+Step "6. Vue du périmètre (inventaire du labo : la cible + un serveur jamais audité)"
+docker compose run --rm --no-deps bastion perimetre
 Write-Host ""
 if ($code -eq 2) { Write-Host "[OK] Résultat attendu : ÉCART SUSPECT (code 2)" -ForegroundColor Green }
 else { Write-Host "[!] Code inattendu : $code" -ForegroundColor Yellow }
 
 $reports = Get-ChildItem -Path reports -Filter *.html | Sort-Object LastWriteTime -Descending
+$perimetre = $reports | Where-Object { $_.Name -like "perimetre-*" } | Select-Object -First 1
 Write-Host ""
 Write-Host "Rapports :"
-$reports | Select-Object -First 2 | ForEach-Object { Write-Host "  $($_.FullName)" }
-if ($reports) {
-    Write-Host "Ouverture du dernier rapport dans le navigateur..."
-    Start-Process $reports[0].FullName
-}
+$reports | Select-Object -First 3 | ForEach-Object { Write-Host "  $($_.FullName)" }
+$serveur = $reports | Where-Object { $_.Name -notlike "perimetre-*" } | Select-Object -First 1
+if ($serveur)   { Write-Host "Ouverture du rapport du serveur...";  Start-Process $serveur.FullName }
+if ($perimetre) { Write-Host "Ouverture de la vue du périmètre..."; Start-Process $perimetre.FullName }
 Write-Host ""
 Write-Host "La cible tourne toujours : docker compose ps   |   nettoyage : .\demo.ps1 -Clean"

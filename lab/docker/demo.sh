@@ -53,10 +53,14 @@ step "4. Compromission simulée de la cible"
 step "5. Nouveau scan"
 "${DC[@]}" run --rm bastion scan
 code=$?
+
+step "6. Vue du périmètre (inventaire du labo : la cible + un serveur jamais audité)"
+"${DC[@]}" run --rm --no-deps bastion perimetre
+
 echo
 [ $code -eq 2 ] && echo "✔ Résultat attendu : ÉCART SUSPECT (code 2)" || echo "✘ Code inattendu : $code"
 echo "Rapports : $(pwd)/reports/"
-ls -1t reports/*.html | head -2
+ls -1t reports/*.html | head -3
 echo
 echo "La cible tourne toujours :  docker compose ps   |   journal : docker compose logs target"
 echo "Ouvrir le rapport : xdg-open (Linux) / open (macOS) / explorer.exe (WSL) sur le fichier .html ci-dessus"

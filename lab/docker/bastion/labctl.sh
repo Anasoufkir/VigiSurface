@@ -3,6 +3,8 @@
 #   labctl keygen      crée la clé du bastion (une fois)
 #   labctl scan        audite la cible via SSH
 #   labctl baseline    valide la dernière collecte comme référence
+#   labctl scan-all    audite tout l'inventaire du labo (inventaire.csv) puis produit le périmètre
+#   labctl perimetre   vue consolidée du périmètre à partir des rapports existants
 set -euo pipefail
 KEY=/keys/bastion
 CS=(python -m checksec --out /reports --baseline-dir /baselines --cache-dir /cache ${CHECKSEC_OPTS:-})
@@ -22,6 +24,11 @@ case "${1:-scan}" in
   scan)
     prepare_ssh
     exec "${CS[@]}" scan target --user audit -i "$KEY" ;;
+  scan-all)
+    prepare_ssh
+    exec "${CS[@]}" scan-all /app/inventaire.csv --identity "$KEY" ;;
+  perimetre)
+    exec "${CS[@]}" perimetre --inventaire /app/inventaire.csv ;;
   baseline)
     last=$(ls -1t /reports/*.collect.txt 2>/dev/null | head -1)
     [ -n "$last" ] || { echo "aucune collecte : lancer d'abord labctl scan" >&2; exit 3; }
