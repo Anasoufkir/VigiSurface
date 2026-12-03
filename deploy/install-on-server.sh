@@ -20,7 +20,9 @@ case "$PUBKEY" in ssh-ed25519\ *|ecdsa-sha2-*) ;; *) echo "clé ed25519/ecdsa at
 
 # 1. Compte dédié, sans mot de passe utilisable
 id audit >/dev/null 2>&1 || useradd --system --create-home --shell /bin/sh --comment "check_sec audit (lecture seule)" audit
-passwd -l audit >/dev/null
+# '*' : aucun mot de passe utilisable, mais compte non « verrouillé » (sshd refuse les comptes
+# verrouillés par '!' lorsque UsePAM est désactivé, ce qui bloquerait aussi la clé)
+usermod -p '*' audit
 
 # 2. Collecteur : root:root 0755 — audit peut l'exécuter, pas le modifier
 install -o root -g root -m 0755 "$HERE/../collector/audit-collect.sh" /usr/local/sbin/audit-collect
