@@ -11,6 +11,8 @@ from .inventory import OSInfo, Package
 
 DOC_PATHS = ("/usr/share/doc/", "/usr/share/man/", "/usr/share/info/", "/usr/share/locale/",
              "/usr/share/lintian/", "/usr/share/help/")
+# Fichiers de paquet dont l'absence est normale (caches vidés, en particulier dans les images Docker)
+BENIGN_MISSING = ("/var/lib/apt/lists/", "/var/cache/apt/", "/var/cache/debconf/", "/var/log/")
 TMP_PATHS = ("/tmp/", "/dev/shm/", "/var/tmp/", "/run/user/")
 CRITICAL_BIN_PREFIXES = ("/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/lib", "/usr/lib", "/usr/libexec/")
 
@@ -127,7 +129,7 @@ def check_integrity(col: Collection) -> List[Finding]:
             continue
         flags, attr, path = m.group("flags"), m.group("attr"), m.group("path")
         if flags == "missing":
-            (missing_doc if path.startswith(DOC_PATHS) else missing).append(path)
+            (missing_doc if path.startswith(DOC_PATHS + BENIGN_MISSING) else missing).append(path)
         elif attr == "c":
             conf.append(f"{flags} {path}")
         elif "5" in flags or "S" in flags or "M" in flags or "U" in flags or "G" in flags:
@@ -172,8 +174,9 @@ def check_integrity(col: Collection) -> List[Finding]:
     if missing_doc:
         out.append(Finding(
             key="info:missing-doc", category="coverage", severity="info",
-            title=f"{len(missing_doc)} fichier(s) de documentation absent(s) (ignoré)",
-            detail="Typique des images minimales (dpkg path-exclude) ; sans impact sécurité."))
+            title=f"{len(missing_doc)} fichier(s) de documentation ou de cache absent(s) (ignoré)",
+            detail="Typique des images minimales et des conteneurs (documentation exclue, caches APT vidés) ; "
+                   "sans impact sécurité."))
     return out
 
 
