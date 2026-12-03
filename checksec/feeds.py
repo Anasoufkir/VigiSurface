@@ -12,6 +12,8 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+
+from . import privacy
 from typing import Callable, Dict, List, Optional, Tuple
 
 OSV_BATCH = "https://api.osv.dev/v1/querybatch"
@@ -44,12 +46,13 @@ class Feeds:
         self.offline = offline
         self.http = http or _default_http
         self.status: Dict[str, Dict] = {}   # nom -> {url, fetched_at, mode, error}
-        os.makedirs(cache_dir, exist_ok=True)
+        privacy.private_dir(cache_dir)
 
     # ------------------------------------------------------------- cache --
     def _path(self, *parts: str) -> str:
         p = os.path.join(self.cache_dir, *parts)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
+        if not os.path.isdir(os.path.dirname(p)):
+            privacy.private_dir(os.path.dirname(p))
         return p
 
     def _read(self, path: str) -> Tuple[Optional[object], float]:
@@ -62,8 +65,7 @@ class Feeds:
 
     def _write(self, path: str, data: object) -> None:
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"fetched_at": time.time(), "data": data}, fh)
+        privacy.write_private(tmp, json.dumps({"fetched_at": time.time(), "data": data}))
         os.replace(tmp, path)
 
     def _get(self, name: str, path: str, ttl: int, fetch: Callable[[], object]):
@@ -96,11 +98,13 @@ class Feeds:
             st["errors"].add(error[:200])
 
     def sources_report(self) -> List[Dict]:
-        urls = {"OSV": "https://osv.dev", "CISA KEV": KEV_URL, "FIRST EPSS": "https://www.first.org/epss"}
+        from .sources import FEEDS
         out = []
         for name, st in self.status.items():
+            meta = FEEDS.get(name, {})
             out.append({
-                "name": name, "url": urls.get(name, ""),
+                "name": name, "url": meta.get("url", ""), "publisher": meta.get("publisher", ""),
+                "role": meta.get("role", ""), "frequency": meta.get("frequency", ""),
                 "data_as_of": _iso(st["oldest"]) if st["oldest"] else None,
                 "modes": sorted(st["modes"]), "errors": sorted(st["errors"]),
                 "available": "indisponible" not in st["modes"] or len(st["modes"]) > 1,

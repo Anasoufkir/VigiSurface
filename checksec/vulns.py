@@ -9,6 +9,7 @@ from .collection import Collection
 from .feeds import Feeds
 from .findings import Finding
 from .inventory import OSInfo, Package, osv_ecosystem, query_name_version
+from .sources import cve_links
 
 KERNEL_SOURCES = re.compile(r"^linux(-signed)?(-[a-z0-9.]+)?$|^kernel$")
 
@@ -191,12 +192,12 @@ def analyze(col: Collection, os: OSInfo, pkgs: List[Package], feeds: Feeds,
                 key = (name, cve)
                 row = rows.setdefault(key, {
                     "package": name, "version": version, "cve": cve, "advisories": set(), "score": None,
-                    "label": label, "network": False, "fixed": fixed,
+                    "label": label, "network": False, "fixed": fixed, "cvss_from": None,
                     "summary": v.get("summary") or (v.get("details") or "")[:200],
                     "binaries": sorted({p.name for p in qmap[q]})})
                 row["advisories"].add(vid)
                 if score is not None and (row["score"] is None or score > row["score"]):
-                    row["score"], row["label"] = score, label
+                    row["score"], row["label"], row["cvss_from"] = score, label, vid
                 row["network"] = row["network"] or network
                 row["fixed"] = row["fixed"] or fixed
                 if not row["summary"]:
@@ -216,7 +217,7 @@ def analyze(col: Collection, os: OSInfo, pkgs: List[Package], feeds: Feeds,
         is_kernel = bool(KERNEL_SOURCES.match(name))
         evidence = [f"paquet source {name} {r['version']}",
                     f"binaires installés : {', '.join(r['binaries'][:6])}",
-                    f"avis : {', '.join(sorted(r['advisories']))}"]
+                    f"avis : {', '.join(sorted(r['advisories']))} (source : {ecosystem} via OSV)"]
         if is_exposed:
             evidence.append(f"service exposé : {', '.join(sorted(exposed[name]))}")
         if is_kev:
@@ -239,7 +240,9 @@ def analyze(col: Collection, os: OSInfo, pkgs: List[Package], feeds: Feeds,
                    "cvss": r["score"], "severity_label": r["label"], "epss": e, "epss_percentile": pct,
                    "kev": is_kev, "exposed": is_exposed, "network": r["network"], "priority": prio,
                    "priority_reason": reason, "kernel": is_kernel, "binaries": r["binaries"],
-                   "advisories": sorted(r["advisories"])}))
+                   "advisories": sorted(r["advisories"]), "cvss_from": r["cvss_from"],
+                   "source": ecosystem,
+                   "links": cve_links(cve, ecosystem, sorted(r["advisories"]), is_kev)}))
 
     if unknown:
         findings.append(Finding(
