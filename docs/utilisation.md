@@ -71,7 +71,8 @@ Ordre de lecture recommandé :
 | **Correctifs installés mais non actifs** | Redémarrer le serveur ou les services cités : le correctif est sur le disque, pas en mémoire. |
 | **Vulnérabilités** | Traiter par priorité P1 → P4 (voir ci-dessous). La colonne *Corrigé en* donne la version à installer. |
 | **Configuration à risque** | Durcissement SSH, comptes sans mot de passe. |
-| **Sources et traçabilité** | Sources consultées et leur date, empreinte de la collecte, référence utilisée : à citer dans un compte rendu. |
+| **Sources et traçabilité** | Sources consultées, organisme qui les publie et date des données, empreinte de la collecte, référence utilisée : à citer dans un compte rendu. Chaque CVE renvoie vers son avis officiel ([détail](sources-et-confidentialite.md)). |
+| **Confidentialité** | Rappel de ce qui a été envoyé aux sources publiques et de ce qui ne quitte jamais le bastion. |
 
 Chaque constat a une **clé** (ex. `hardening:sshd:permitrootlogin`) utilisable dans les acceptations de risque.
 

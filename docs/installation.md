@@ -21,7 +21,7 @@
 
 | Rôle | Machine | Ce qui y est installé |
 |---|---|---|
-| **Bastion** | Une machine Linux d'administration (VM, ou WSL sous Windows pour un essai) | Le dépôt check_sec, Python ≥ 3.8, client `ssh`. Rapports, références et cache y sont stockés. |
+| **Bastion** | Une machine Linux d'administration (VM, ou WSL sous Windows pour un essai) | Le dépôt check_sec, Python ≥ 3.8, client `ssh`. Rapports, références et cache y sont stockés, lisibles par le seul compte qui lance l'audit ([confidentialité](sources-et-confidentialite.md#5-qui-peut-lire-les-résultats)). |
 | **Serveur audité** | Chaque serveur Linux du périmètre | Un compte `audit`, le collecteur `/usr/local/sbin/audit-collect`, une règle sudo, une clé SSH restreinte. **Aucun démon, aucune dépendance.** |
 
 **Flux réseau à ouvrir**

@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 | Version | Date | Type | Résumé | Collecteur | Analyseur | Compatibilité des données |
 |---|---|---|---|:-:|:-:|---|
+| [1.3.0](#130--2026-12-03) | 2026-12-03 | Mineure | Sources officielles traçables pour chaque CVE, résultats privés | 1.0.0 | 1.3.0 | Compatible 1.2 ; réanalyser (`analyze`) une collecte pour obtenir les liens de sources |
 | [1.2.0](#120--2026-12-03) | 2026-12-03 | Mineure | Cartographie du périmètre, audit d'inventaire, documentation restructurée | 1.0.0 | 1.2.0 | Collectes et références 1.0 compatibles ; les rapports antérieurs n'alimentent pas les matrices d'exposition et d'accès |
 | [1.1.0](#110--2026-12-03) | 2026-12-03 | Mineure | Laboratoire Docker (Linux + Windows), verdict NON CONCLUANT, corrections | 1.0.0 | 1.1.0 | Compatible 1.0 |
 | [1.0.0](#100--2026-12-03) | 2026-12-03 | Majeure | Première version | 1.0.0 | 1.0.0 | — |
@@ -16,6 +17,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 **Mettre à jour le collecteur sur les serveurs** n'est nécessaire que lorsque la colonne *Collecteur* change
 (voir [docs/installation.md](docs/installation.md#mettre-à-jour)). Jusqu'ici : jamais depuis 1.0.0.
+
+---
+
+## [1.3.0] — 2026-12-03
+
+### Ajouté
+| Élément | Détail |
+|---|---|
+| Source de chaque CVE | Le rapport indique l'avis de la distribution qui déclare la CVE applicable (ex. `DSA-…`, `USN-…`) et l'avis d'où provient le score CVSS. |
+| Liens de vérification | Pour chaque CVE : avis officiel (OSV), Debian Security Tracker ou Ubuntu Security, CVE.org, NVD, CISA KEV si exploitée. |
+| Organismes sources | La section *Sources et traçabilité* indique pour chaque source l'organisme qui la publie, son usage et la date des données ; liste des référentiels (CVE, CVSS, NVD, MITRE ATT&CK, OpenVEX). |
+| Encadré *Confidentialité* | Dans chaque rapport et dans la vue du périmètre : où sont stockés les résultats, ce qui est envoyé aux sources, ce qui ne l'est jamais. |
+| `docs/sources-et-confidentialite.md` | Sources, méthode de vérification d'un résultat, flux de données, droits des fichiers. |
+| Tests | Liens de sources, droits 0600/0700, désactivation pour le laboratoire (24 tests). |
+
+### Sécurité
+| Élément | Détail |
+|---|---|
+| Résultats privés | Rapports, collectes, SBOM, références, vue du périmètre et cache sont **créés** avec les droits `0600` (dossiers `0700`) : lisibles uniquement par le compte qui lance l'audit. |
+| Aucune fuite de provenance | Rapports HTML en `no-referrer`, liens en `noopener noreferrer`. |
+| Laboratoire | `CHECKSEC_PRIVATE=0` (laboratoire Docker uniquement) pour ouvrir les rapports depuis la machine hôte. |
 
 ---
 
