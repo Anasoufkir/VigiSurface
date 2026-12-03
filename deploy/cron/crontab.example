@@ -1,0 +1,8 @@
+# Tâches planifiées check_sec — à ajouter avec « crontab -e » (compte administrateur du bastion)
+# Heures choisies en dehors des pics ; ajuster à vos fenêtres.
+
+# Audit SSH de tout le parc : chaque lundi à 5 h 47
+47 5 * * 1  /opt/check_sec/deploy/cron/checksec-cron.sh scan   >> /var/log/checksec/scan.log   2>&1
+
+# Veille des nouvelles failles : chaque jour à 7 h 13 (après l'audit le lundi)
+13 7 * * *  /opt/check_sec/deploy/cron/checksec-cron.sh veille >> /var/log/checksec/veille.log 2>&1

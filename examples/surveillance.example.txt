@@ -1,0 +1,11 @@
+# Produits à surveiller même s'ils ne sont pas installés sur les serveurs audités.
+# Un mot-clé par ligne, comparé (sans tenir compte des majuscules) à l'éditeur, au produit et au nom
+# des failles ajoutées au catalogue CISA KEV (failles exploitées réellement).
+# Exemples : équipements réseau, VPN, logiciels métiers, postes de travail.
+fortinet
+palo alto
+cisco
+vmware
+citrix
+microsoft exchange
+veeam
