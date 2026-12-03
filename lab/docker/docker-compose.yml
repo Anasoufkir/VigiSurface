@@ -1,0 +1,49 @@
+# Laboratoire check_sec : un bastion qui audite une cible Debian 12 via SSH, exactement
+# comme en production (compte audit, clé restreinte from=/command=, sudo limité au collecteur).
+#
+#   ./demo.sh            scénario complet : scan → référence → compromission → nouveau scan
+#
+# Réseau isolé avec IP fixes : la clé n'est acceptée que depuis l'IP du bastion.
+name: checksec-lab
+
+services:
+  target:
+    build:
+      context: ../..
+      dockerfile: lab/docker/target/Dockerfile
+    hostname: srv-lab-web01
+    networks:
+      lab:
+        ipv4_address: 172.28.0.20
+    volumes:
+      - keys:/keys
+    environment:
+      BASTION_IP: 172.28.0.10
+
+  bastion:
+    build:
+      context: ../..
+      dockerfile: lab/docker/bastion/Dockerfile
+    networks:
+      lab:
+        ipv4_address: 172.28.0.10
+    volumes:
+      - keys:/keys
+      - ./reports:/reports
+      - ./baselines:/baselines
+      - cache:/cache
+    environment:
+      CHECKSEC_OPTS: ${CHECKSEC_OPTS:-}
+    depends_on:
+      - target
+    profiles: ["tools"]     # lancé à la demande : docker compose run --rm bastion …
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  keys:
+  cache:

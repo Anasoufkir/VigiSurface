@@ -10,7 +10,7 @@ Pour chaque serveur, check_sec répond avec des preuves datées à trois questio
 | Les correctifs sont-ils réellement actifs ? | Noyau actif vs installé, processus utilisant des bibliothèques remplacées, redémarrage requis |
 | Le serveur est-il resté sain ? | Intégrité vs **empreintes signées de l'éditeur** + écarts vs **référence validée** (comptes, sudo, clés SSH, cron, systemd, ports, fichiers critiques), rattachés à **MITRE ATT&CK** |
 
-Verdict : 🟢 **CONFORME** · 🟠 **À CORRIGER** · 🔴 **ÉCART SUSPECT** — toujours accompagné des sources, de leur date
+Verdict : 🟢 **CONFORME** · 🟠 **À CORRIGER** · 🔴 **ÉCART SUSPECT** · ⚪ **NON CONCLUANT** (une vérification essentielle a manqué) — toujours accompagné des sources, de leur date
 et de ce qui n'a **pas** pu être vérifié. Voir [docs/modele-de-menace.md](docs/modele-de-menace.md).
 
 ```
@@ -98,7 +98,7 @@ Une exception expirée cesse de s'appliquer : le constat réapparaît.
 | `*.sbom.cdx.json` | Inventaire logiciel CycloneDX 1.5 (réutilisable par Dependency-Track, Grype…) |
 | `*.collect.txt` | Collecte brute — preuve ; son SHA-256 figure dans le rapport |
 
-Code de sortie : `0` conforme · `1` à corriger · `2` écart suspect · `3` erreur — utilisable en cron ou en CI.
+Code de sortie : `0` conforme · `1` à corriger ou non concluant · `2` écart suspect · `3` erreur — utilisable en cron ou en CI.
 
 ## Options utiles
 
@@ -110,11 +110,29 @@ Code de sortie : `0` conforme · `1` à corriger · `2` écart suspect · `3` er
 
 Accès réseau requis **depuis le bastion uniquement** : `api.osv.dev`, `www.cisa.gov`, `api.first.org`.
 
-## Laboratoire de démonstration
+## Laboratoire Docker (recommandé pour tester)
 
-`lab/make-lab-vulnerable.sh` transforme une **VM Debian 12 jetable** en serveur « compromis » de façon inoffensive
-(version vulnérable d'OpenSSL, compte UID 0, clé SSH, cron, faux service à l'écoute, binaire modifié) pour démontrer
-la détection sur un vrai système : référence → script → nouveau scan → 🔴.
+Un bastion et une cible Debian 12 configurée **exactement comme en production** (compte `audit`, clé SSH
+`from=`/`command=`, sudo limité au collecteur, clé d'hôte vérifiée strictement). Prérequis : Docker + Docker Compose.
+
+```bash
+cd lab/docker && ./demo.sh
+```
+
+Le scénario enchaîne : scan SSH → validation de la référence → compromission simulée (inoffensive) → nouveau scan.
+Résultat attendu : 🔴 **ÉCART SUSPECT** avec, entre autres, binaire modifié, compte UID 0 caché, implant à l'écoute
+depuis un répertoire caché, code chargé depuis /var/tmp puis effacé, cron `curl | bash`, clé SSH et règle sudo ajoutées.
+Rapports HTML dans `lab/docker/reports/`. Nettoyage : `./demo.sh --clean`.
+
+Commandes à l'unité :
+```bash
+docker compose run --rm bastion scan
+```
+```bash
+docker compose run --rm bastion baseline "motif de validation"
+```
+
+Pour une VM plutôt que des conteneurs : `lab/make-lab-vulnerable.sh` (VM Debian 12 **jetable** uniquement).
 
 ## Structure
 
@@ -123,6 +141,7 @@ collector/audit-collect.sh   collecteur lecture seule (seul code exécuté sur l
 checksec/                    analyseur (bastion) : feeds, vulns, checks, baseline, exceptions, report, cli
 deploy/                      installation / retrait sur le serveur audité
 docs/modele-de-menace.md     choix, couverture, limites
-lab/                         VM de démonstration
+lab/docker/                  laboratoire bastion + cible (Docker Compose)
+lab/make-lab-vulnerable.sh   variante VM
 tests/                       tests automatisés
 ```
