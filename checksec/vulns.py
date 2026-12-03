@@ -42,6 +42,37 @@ def vendor_security_updates(col: Collection) -> List[Dict]:
 
 
 # ------------------------------------------------- exposition réseau --
+def listening_table(col: Collection, pkgs: List[Package]) -> List[Dict]:
+    """Services à l'écoute : protocole, adresse, port, processus, binaire, paquet, exposé ou local."""
+    by_bin = {p.name: p for p in pkgs}
+    procs = {}
+    for l in col.lines("listening_procs"):
+        f = l.split("\t")
+        if len(f) >= 3:
+            procs[f[0]] = (f[1].replace(" (deleted)", ""), f[2])
+    rows, seen = [], set()
+    for l in col.lines("listening"):
+        f = l.split()
+        if len(f) < 5:
+            continue
+        local = f[4] if f[0] in ("tcp", "udp") else f[3]
+        addr, _, port = local.rpartition(":")
+        addr = addr.strip("[]")
+        public = not (addr.startswith("127.") or addr in ("::1", "localhost") or addr.endswith("%lo"))
+        names = sorted(set(re.findall(r'\("([^"]+)"', l)))
+        pids = re.findall(r"pid=(\d+)", l)
+        exe, pkg = procs.get(pids[0], ("", "")) if pids else ("", "")
+        key = (f[0], addr, port)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"proto": f[0], "address": addr or "*", "port": port, "process": ",".join(names),
+                     "exe": exe, "package": pkg, "source": by_bin[pkg].source if pkg in by_bin else pkg,
+                     "public": public})
+    rows.sort(key=lambda r: (not r["public"], r["proto"], int(r["port"]) if r["port"].isdigit() else 0))
+    return rows
+
+
 def exposed_packages(col: Collection, pkgs: List[Package]) -> Dict[str, Set[str]]:
     """paquet source -> {binaires à l'écoute} ; ne compte pas l'écoute uniquement sur localhost."""
     by_bin = {p.name: p for p in pkgs}

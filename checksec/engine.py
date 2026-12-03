@@ -24,7 +24,7 @@ VERDICTS = {
                           "attente d'activation, aucun écart par rapport à la référence."),
 }
 
-ANALYZER_VERSION = "1.0.0"
+ANALYZER_VERSION = "1.2.0"
 
 
 def verdict(findings: List[Finding]) -> str:
@@ -113,6 +113,16 @@ def run(col: Collection, feeds: Feeds, baseline_path: Optional[str] = None, vex_
             "accepted": sum(1 for f in findings if f.accepted),
         },
         "vendor_updates": vulns.vendor_security_updates(col),
+        "exposure": vulns.listening_table(col, pkgs),
+        "access": {
+            "uid0": sorted(u for u, d in snap["users"].items() if d.startswith("uid=0 ")),
+            "interactive_users": sorted(u for u, d in snap["users"].items()
+                                        if not d.endswith(("nologin", "false", "sync", "halt", "shutdown"))),
+            "priv_groups": snap["priv_groups"],
+            "sudo_rules": {p: [l for l in rules if not l.startswith(("Defaults", "@include", "#include"))]
+                           for p, rules in snap["sudoers"].items()},
+            "ssh_keys": [dict(zip(("user", "file", "fingerprint"), k.split("\t")[:3])) for k in snap["ssh_keys"]],
+        },
         "priority_rules": vulns.PRIORITY_RULES,
         "exception_warnings": warnings,
         "findings": [f.to_dict() for f in findings],
