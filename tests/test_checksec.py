@@ -300,6 +300,129 @@ class TestSourcesAndPrivacy(unittest.TestCase):
             del os.environ["CHECKSEC_PRIVATE"]
 
 
+class TestVeille(unittest.TestCase):
+    """Scénario sur deux jours : seules les nouveautés doivent être signalées."""
+
+    def _day2_http(self):
+        import copy
+        vulns = copy.deepcopy(demo.VULNS)
+        vulns["DEBIAN-CVE-2099-0008"] = demo._v(
+            "DEBIAN-CVE-2099-0008", "CVE-2099-0008", "postgresql-15", "15.7-0+deb12u1",
+            "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", "[FICTIF] Injection SQL dans une fonction interne")
+        affected = dict(demo.AFFECTED)
+        affected[("postgresql-15", "15.6-0+deb12u1")] = ["DEBIAN-CVE-2099-0008"]
+        kev = copy.deepcopy(demo.KEV)
+        kev["vulnerabilities"] += [
+            {"cveID": "CVE-2099-0003", "dateAdded": "2099-02-21", "vulnerabilityName": "[FICTIF] OpenSSH",
+             "vendorProject": "OpenBSD", "product": "OpenSSH"},
+            {"cveID": "CVE-2099-0999", "dateAdded": "2099-02-21", "vulnerabilityName": "[FICTIF] VPN SSL",
+             "vendorProject": "Fortinet", "product": "FortiOS"}]
+        epss = dict(demo.EPSS, **{"CVE-2099-0007": 0.45, "CVE-2099-0005": 0.40, "CVE-2099-0008": 0.05})
+
+        def http(url, data):
+            from urllib.parse import parse_qs, urlparse
+            if url.endswith("/v1/querybatch"):
+                qs = json.loads(data)["queries"]
+                return json.dumps({"results": [{"vulns": [{"id": i} for i in affected.get(
+                    (q["package"]["name"], q["version"]), [])]} for q in qs]}).encode()
+            if "/v1/vulns/" in url:
+                return json.dumps(vulns[url.rsplit("/", 1)[1]]).encode()
+            if "known_exploited" in url:
+                return json.dumps(kev).encode()
+            cves = parse_qs(urlparse(url).query)["cve"][0].split(",")
+            return json.dumps({"data": [{"cve": c, "epss": str(epss[c]), "percentile": "0.9"}
+                                        for c in cves if c in epss]}).encode()
+        return http
+
+    def setUp(self):
+        from datetime import datetime, timezone
+        from checksec import veille
+        self.v = veille
+        self.tmp = tempfile.mkdtemp()
+        self.rep = os.path.join(self.tmp, "reports")
+        os.makedirs(self.rep)
+        with open(os.path.join(self.rep, "srv-demo-web01-20990220T090000Z.collect.txt"), "w") as fh:
+            fh.write(demo.current_collection())
+        self.state = os.path.join(self.rep, "veille", "etat.json")
+        self.now = datetime(2099, 2, 21, tzinfo=timezone.utc)
+
+    def _run(self, http, cache, watch=("fortinet",)):
+        return self.v.run(self.rep, Feeds(os.path.join(self.tmp, cache), http=http), self.state,
+                          baseline_dir=os.path.join(self.tmp, "bl"), watchlist=list(watch), now=self.now)
+
+    def test_two_days(self):
+        s1 = self._run(demo.fake_http, "c1")
+        self.assertTrue(s1["first_run"])
+        self.assertEqual(s1["events"], [])
+        self.assertIn("Première exécution", self.v.render_text(s1))
+
+        same = self._run(demo.fake_http, "c2")
+        self.assertEqual(same["events"], [])                       # rien de neuf : silence
+        self.assertEqual(self.v.exit_code(same), 0)
+
+        s2 = self._run(self._day2_http(), "c3")
+        got = {(e["type"], e.get("cve")) for e in s2["events"]}
+        self.assertEqual(got, {("now_kev", "CVE-2099-0003"), ("new", "CVE-2099-0008"),
+                               ("priority_up", "CVE-2099-0007"),   # EPSS 0,07 % → 45 % : P4 → P2
+                               ("epss_up", "CVE-2099-0005"),       # 12 % → 40 %, reste P2
+                               ("watch_kev", "CVE-2099-0999")})
+        self.assertEqual(s2["urgent"], 2)                          # KEV sur serveur + produit surveillé
+        self.assertEqual(self.v.exit_code(s2), 2)
+        text = self.v.render_text(s2, mask_hosts=True)
+        self.assertNotIn("srv-demo-web01", text)
+        self.assertIn("https://osv.dev/vulnerability/DEBIAN-CVE-2099-0008", text)
+
+    def test_unreachable_sources_are_reported_not_silent(self):
+        self._run(demo.fake_http, "c1")
+        def down(url, data):
+            raise OSError("réseau coupé")
+        s = self._run(down, "vide")
+        self.assertTrue(any("injoignable" in p for p in s["problems"]))
+        self.assertIn("À vérifier", self.v.render_text(s))
+        # l'état n'est pas écrasé par une analyse incomplète
+        again = self._run(demo.fake_http, "c4")
+        self.assertEqual(again["events"], [])
+
+    def test_first_run_not_recorded_when_sources_down(self):
+        def down(url, data):
+            raise OSError("réseau coupé")
+        s = self._run(down, "vide")
+        self.assertTrue(s["first_run"])
+        self.assertFalse(os.path.exists(self.state))              # pas d'état faux enregistré
+        self.assertIn("impossible à terminer", self.v.render_text(s))
+        self.assertTrue(self._run(demo.fake_http, "c1")["first_run"])   # retentée le lendemain
+
+    def test_webhook_and_email(self):
+        import http.server
+        import threading
+        from unittest import mock
+        received = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.handle_request, daemon=True).start()
+        s = self._run(demo.fake_http, "c1")
+        text = self.v.render_text(s)
+        self.v.send_webhook(f"http://127.0.0.1:{srv.server_port}/hook", self.v.webhook_payload(text, "slack", s, False))
+        self.assertEqual(received[0]["text"], text)
+        teams = self.v.webhook_payload(text, "teams", s, False)
+        self.assertEqual(teams["attachments"][0]["content"]["type"], "AdaptiveCard")
+        self.assertLessEqual(len(self.v.webhook_payload("x" * 5000, "discord", s, False)["content"]), 2000)
+        with mock.patch("smtplib.SMTP") as smtp:
+            self.v.send_email(text, "sujet", "smtp.local", 587, "a@local", ["b@local"], user="u", password="p")
+            inst = smtp.return_value.__enter__.return_value
+            inst.starttls.assert_called_once()
+            inst.login.assert_called_once_with("u", "p")
+            self.assertEqual(inst.send_message.call_args[0][0]["To"], "b@local")
+
+
 class TestCollectorScript(unittest.TestCase):
     def test_collector_is_read_only(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "collector", "audit-collect.sh")

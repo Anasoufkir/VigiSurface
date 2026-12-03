@@ -74,7 +74,7 @@ VULNS = {v["id"]: v for v in [
 ]}
 KEV = {"catalogVersion": "demo", "vulnerabilities": [
     {"cveID": "CVE-2099-0002", "dateAdded": "2099-01-15", "knownRansomwareCampaignUse": "Known",
-     "vulnerabilityName": "[FICTIF] nginx HTTP/2 RCE"}]}
+     "vulnerabilityName": "[FICTIF] nginx HTTP/2 RCE", "vendorProject": "nginx", "product": "nginx"}]}
 EPSS = {"CVE-2099-0001": 0.35, "CVE-2099-0002": 0.94, "CVE-2099-0003": 0.02, "CVE-2099-0004": 0.004,
         "CVE-2099-0005": 0.12, "CVE-2099-0006": 0.001, "CVE-2099-0007": 0.0007}
 

@@ -183,7 +183,8 @@ class Feeds:
             return {v["cveID"]: {"dateAdded": v.get("dateAdded"),
                                  "ransomware": v.get("knownRansomwareCampaignUse"),
                                  "name": v.get("vulnerabilityName"),
-                                 "dueDate": v.get("dueDate")}
+                                 "dueDate": v.get("dueDate"),
+                                 "vendor": v.get("vendorProject"), "product": v.get("product")}
                     for v in doc.get("vulnerabilities", [])}
         return self._get("CISA KEV", self._path("kev.json"), KEV_TTL, fetch)
 

@@ -5,6 +5,7 @@
   checksec baseline FILE  valide une collecte comme référence (refusé si indicateurs de compromission)
   checksec scan-all INV   audite tous les serveurs d'un inventaire CSV puis produit la vue du périmètre
   checksec perimetre      vue consolidée : couverture, exposition, accès, risque par serveur
+  checksec veille         veille quotidienne : ne notifie que les nouvelles failles (sans toucher aux serveurs)
 
 Codes de sortie : 0 conforme · 1 à corriger ou non concluant · 2 écart suspect · 3 erreur
 """
@@ -14,13 +15,14 @@ import argparse
 import json
 import os
 import re
+import smtplib
 import subprocess
 import sys
 from datetime import datetime, timezone
 
 from . import __version__
 from . import baseline as bl
-from . import engine, perimeter, privacy, report
+from . import engine, perimeter, privacy, report, veille
 from .collection import Collection, load, parse
 from .feeds import Feeds
 
@@ -143,6 +145,39 @@ def cmd_perimeter(args) -> int:
     return 2 if k["red"] else (1 if (k["never"] or k["stale"] or k["p1"]) else 0)
 
 
+def cmd_veille(args) -> int:
+    reports_dir = args.reports or args.out
+    state = args.etat or os.path.join(reports_dir, "veille", "etat.json")
+    feeds = Feeds(args.cache_dir, offline=args.offline)
+    writer = (lambda r, col: write_outputs(r, col, args.out)) if args.rapports else None
+    s = veille.run(reports_dir, feeds, state, baseline_dir=args.baseline_dir, vex_path=args.vex,
+                   accept_path=args.accept, watchlist=veille.load_watchlist(args.surveiller), write_report=writer)
+    text = veille.render_text(s, mask_hosts=args.masquer_hotes)
+    day = s["generated_at"][:10]
+    privacy.write_private(os.path.join(reports_dir, "veille", f"veille-{day}.txt"), veille.render_text(s))
+    print(text)
+    code = veille.exit_code(s)
+    should_send = args.toujours or s["first_run"] or s["events"] or s["problems"]
+    if not should_send:
+        return code
+    subject = (f"[check_sec] {s['urgent']} alerte(s) urgente(s) — veille du {day}" if s["urgent"]
+               else f"[check_sec] veille du {day} — {len(s['events'])} changement(s)")
+    try:
+        if args.mail_to:
+            veille.send_email(text, subject, args.smtp_host, args.smtp_port, args.mail_from or args.smtp_user or "",
+                              [a.strip() for a in args.mail_to.split(",") if a.strip()], user=args.smtp_user,
+                              password=os.environ.get("CHECKSEC_SMTP_PASSWORD"), tls=args.smtp_tls)
+            print(f"E-mail envoyé à {args.mail_to}")
+        url = args.webhook or os.environ.get("CHECKSEC_WEBHOOK")
+        if url:
+            veille.send_webhook(url, veille.webhook_payload(text, args.webhook_format, s, args.masquer_hotes))
+            print(f"Notification {args.webhook_format} envoyée")
+    except (OSError, smtplib.SMTPException) as exc:
+        print(f"ÉCHEC de la notification : {exc}", file=sys.stderr)
+        return 3
+    return code
+
+
 def cmd_analyze(args) -> int:
     col = load(args.file)
     result = _analyze(col, args)
@@ -207,6 +242,23 @@ def main(argv=None) -> int:
     pe.add_argument("--reports", help="dossier des rapports (défaut : --out)")
     pe.add_argument("--max-age", type=float, default=8, help="âge (jours) au-delà duquel un audit est périmé")
     pe.set_defaults(fn=cmd_perimeter)
+
+    v = sub.add_parser("veille", help="veille quotidienne : ne signaler que les nouvelles failles")
+    v.add_argument("--reports", help="dossier des collectes (défaut : --out)")
+    v.add_argument("--etat", help="fichier d'état de la veille (défaut : <reports>/veille/etat.json)")
+    v.add_argument("--surveiller", help="liste de produits à surveiller (un mot-clé par ligne)")
+    v.add_argument("--rapports", action="store_true", help="régénérer aussi les rapports HTML du jour")
+    v.add_argument("--toujours", action="store_true", help="notifier même sans changement (preuve que la veille tourne)")
+    v.add_argument("--masquer-hotes", action="store_true", help="remplacer les noms de serveurs par un alias dans les notifications")
+    v.add_argument("--mail-to", help="destinataires e-mail, séparés par des virgules")
+    v.add_argument("--mail-from")
+    v.add_argument("--smtp-host", default="localhost")
+    v.add_argument("--smtp-port", type=int, default=587)
+    v.add_argument("--smtp-user", help="identifiant SMTP (mot de passe : variable CHECKSEC_SMTP_PASSWORD)")
+    v.add_argument("--smtp-tls", choices=["starttls", "ssl", "none"], default="starttls")
+    v.add_argument("--webhook", help="URL du webhook (de préférence via la variable CHECKSEC_WEBHOOK)")
+    v.add_argument("--webhook-format", choices=["slack", "discord", "teams", "json"], default="slack")
+    v.set_defaults(fn=cmd_veille)
 
     a = sub.add_parser("analyze", help="analyser une collecte existante")
     a.add_argument("file")
