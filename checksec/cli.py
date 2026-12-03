@@ -4,7 +4,7 @@
   checksec analyze FILE   analyse d'une collecte déjà récupérée
   checksec baseline FILE  valide une collecte comme référence (refusé si indicateurs de compromission)
 
-Codes de sortie : 0 conforme · 1 à corriger · 2 écart suspect · 3 erreur
+Codes de sortie : 0 conforme · 1 à corriger ou non concluant · 2 écart suspect · 3 erreur
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from . import engine, report
 from .collection import Collection, load, parse
 from .feeds import Feeds
 
-EXIT = {"green": 0, "orange": 1, "red": 2}
+EXIT = {"green": 0, "orange": 1, "incomplete": 1, "red": 2}
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLLECTOR = os.path.join(os.path.dirname(HERE), "collector", "audit-collect.sh")
 

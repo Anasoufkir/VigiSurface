@@ -12,7 +12,7 @@ from typing import Dict, List
 CAT_FR = {"compromise": "Indicateurs de compromission", "drift": "Écarts par rapport à la référence",
           "patch": "Correctifs installés mais non actifs", "hardening": "Configuration à risque",
           "vuln": "Vulnérabilités (CVE) applicables", "coverage": "Couverture et limites de l'analyse"}
-ICON = {"red": "🔴", "orange": "🟠", "green": "🟢"}
+ICON = {"red": "🔴", "orange": "🟠", "green": "🟢", "incomplete": "⚪"}
 
 CSS = """
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--muted:#5d6878;--line:#e3e6eb;--red:#c62828;--red-bg:#fdecea;
@@ -28,6 +28,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 12px;padding-bo
 .v-red{background:var(--red-bg);border-color:var(--red)}.v-red h2{color:var(--red)}
 .v-orange{background:var(--orange-bg);border-color:var(--orange)}.v-orange h2{color:var(--orange)}
 .v-green{background:var(--green-bg);border-color:var(--green)}.v-green h2{color:var(--green)}
+.v-incomplete{background:var(--card);border-color:var(--muted);border-style:dashed}.v-incomplete h2{color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 .kpi b{display:block;font-size:26px}.kpi span{color:var(--muted);font-size:13px}
@@ -129,7 +130,7 @@ def render_html(r: Dict, demo: bool = False) -> str:
     gap = ""
     if not comp["complete"]:
         gap = ('<p><b>⚠ Couverture incomplète :</b> ' + _e(" ; ".join(comp["blocking_gaps"]))
-               + (". Ce verdict « conforme » est donc partiel." if v == "green" else ".") + "</p>")
+               + ".</p>")
     parts.append(f'<section class="verdict v-{v}"><h2>{ICON[v]} {_e(r["verdict_label"])}</h2>'
                  f'<p>{_e(r["verdict_text"])}</p>{claim}{gap}</section>')
 

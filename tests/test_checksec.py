@@ -52,6 +52,20 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(query_name_version(p), ("openssl-libs", "1:3.0.7-25.el9_3"))
 
 
+class TestIntegrity(unittest.TestCase):
+    def test_benign_missing_and_modified_binary(self):
+        from checksec import checks
+        col = parse("@@@SECTION integrity\ntool=dpkg --verify\n"
+                    "missing     /var/lib/apt/lists/partial\n"
+                    "missing     /usr/share/doc/x/README.gz\n"
+                    "??5??????   /usr/bin/pinky\n"
+                    "??5?????? c /etc/nginx/nginx.conf\n@@@END\n")
+        ks = {f.key for f in checks.check_integrity(col)}
+        self.assertIn("compromise:integrity-binaries", ks)
+        self.assertNotIn("drift:integrity-missing", ks)
+        self.assertIn("info:conffiles-modified", ks)
+
+
 class TestCvss(unittest.TestCase):
     def test_reference_scores(self):
         self.assertEqual(cvss.base_score("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"), 9.8)
@@ -113,6 +127,15 @@ class TestScenario(unittest.TestCase):
         r = engine.run(parse(demo.baseline_collection()), feeds(tmp2, offline=True))
         self.assertIn("coverage:osv-unknown", keys(r))
         self.assertFalse(r["completeness"]["complete"])
+
+    def test_green_requires_complete_coverage(self):
+        from checksec.findings import Finding
+        gap = Finding(key="coverage:osv-unknown", category="coverage", severity="high", title="CVE non vérifiées")
+        info = Finding(key="info:x", category="coverage", severity="info", title="info")
+        self.assertEqual(engine.verdict([info]), "green")
+        self.assertEqual(engine.verdict([info, gap]), "incomplete")
+        gap.accepted = {"type": "acceptation"}
+        self.assertEqual(engine.verdict([info, gap]), "green")
 
     def test_baseline_refused_when_compromised(self):
         r = engine.run(parse(demo.current_collection()), feeds(self.tmp))

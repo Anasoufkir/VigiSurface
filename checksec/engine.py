@@ -17,6 +17,9 @@ VERDICTS = {
                              "investigation requise avant toute autre action."),
     "orange": ("À CORRIGER", "Aucun indicateur de compromission, mais des CVE applicables, des correctifs "
                              "non actifs ou une configuration à risque."),
+    "incomplete": ("NON CONCLUANT", "Rien d'anormal dans ce qui a pu être vérifié, mais une vérification essentielle "
+                                    "a manqué (voir « couverture incomplète ») : impossible d'affirmer que le serveur "
+                                    "est conforme."),
     "green": ("CONFORME", "Aucune CVE connue applicable dans les sources consultées, aucun correctif en "
                           "attente d'activation, aucun écart par rapport à la référence."),
 }
@@ -25,6 +28,14 @@ ANALYZER_VERSION = "1.0.0"
 
 
 def verdict(findings: List[Finding]) -> str:
+    """Rouge > orange > (vert seulement si la couverture est complète, sinon non concluant)."""
+    v = _raw_verdict(findings)
+    if v == "green" and not completeness(findings)["complete"]:
+        return "incomplete"
+    return v
+
+
+def _raw_verdict(findings: List[Finding]) -> str:
     active = [f for f in findings if f.accepted is None]
     if any(f.category == "compromise" for f in active) or \
             any(f.category == "drift" and f.severity in ("critical", "high") for f in active):
