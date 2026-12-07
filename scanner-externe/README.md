@@ -36,9 +36,17 @@ Interface : `https://<IP-du-VPS>:4443` (certificat auto-signé au premier démar
 Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
 
 ```bash
-sudo iptables -I DOCKER-USER -p tcp --dport 4443 ! -s <VOTRE_IP> -j DROP
-sudo apt install -y iptables-persistent && sudo netfilter-persistent save
+sudo tee -a /etc/ufw/after.rules > /dev/null <<'R'
+*filter
+:DOCKER-USER - [0:0]
+-A DOCKER-USER -p tcp --dport 4443 ! -s <VOTRE_IP> -j DROP
+-A DOCKER-USER -j RETURN
+COMMIT
+R
+sudo ufw reload
 ```
+
+Ne pas installer iptables-persistent : il désinstalle ufw.
 
 Ou écouter seulement en local et passer par un tunnel SSH :
 
