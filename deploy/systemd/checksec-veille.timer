@@ -1,0 +1,12 @@
+# Déclenche checksec-veille.service chaque jour à 7 h 13 (heure locale du serveur).
+[Unit]
+Description=check_sec : veille quotidienne à 7 h 13
+
+[Timer]
+OnCalendar=*-*-* 07:13:00
+# Rattrape l'exécution manquée si le serveur était éteint à l'heure prévue
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

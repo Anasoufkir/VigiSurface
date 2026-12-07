@@ -10,6 +10,8 @@
 | `./demo.sh` ne fait rien dans PowerShell | PowerShell n'exécute pas bash | Utiliser `demo.ps1` |
 | « l'exécution de scripts est désactivée sur ce système » | Politique d'exécution Windows | Lancer via `powershell -ExecutionPolicy Bypass -File .\demo.ps1` |
 | « Docker est installé mais ne tourne pas » | Docker Desktop arrêté | Lancer Docker Desktop, attendre « Engine running » |
+| `no configuration file provided: not found` | `docker compose` lancé dans un dossier sans fichier Compose | Lancer depuis la racine du dépôt (`compose.yaml`) ou depuis `lab/docker` ; ailleurs : `docker compose -f /opt/check_sec/compose.yaml …` |
+| `include` non reconnu à la racine | Compose antérieur à 2.20 | Mettre Docker à jour, ou `docker compose -f lab/docker/docker-compose.yml …` |
 | Rien ne s'affiche pendant plusieurs minutes | Première construction (téléchargements) | Patienter ; la progression s'affiche |
 | `bash\r: No such file or directory` | Clone Windows ancien, fins de ligne CRLF | `git pull` (corrigé en 1.1.0) ou recloner |
 | `La cible n'a pas démarré` | Voir le journal affiché | `docker compose logs target` |

@@ -24,7 +24,7 @@ VERDICTS = {
                           "attente d'activation, aucun écart par rapport à la référence."),
 }
 
-ANALYZER_VERSION = "1.4.0"
+ANALYZER_VERSION = "1.5.0"
 
 
 def verdict(findings: List[Finding]) -> str:

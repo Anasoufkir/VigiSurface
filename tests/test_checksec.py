@@ -372,6 +372,18 @@ class TestVeille(unittest.TestCase):
         self.assertNotIn("srv-demo-web01", text)
         self.assertIn("https://osv.dev/vulnerability/DEBIAN-CVE-2099-0008", text)
 
+    def test_urgent_only_notification(self):
+        n = self.v.should_notify
+        base = {"first_run": False, "problems": [], "events": [], "urgent": 0}
+        self.assertFalse(n(base, urgent_only=True))
+        self.assertTrue(n(base, always=True, urgent_only=True))            # message du lundi
+        epss = dict(base, events=[{"type": "epss_up"}])
+        self.assertTrue(n(epss))
+        self.assertFalse(n(epss, urgent_only=True))                         # non urgent : résumé seulement
+        self.assertTrue(n(dict(epss, urgent=1), urgent_only=True))          # KEV ou P1
+        self.assertTrue(n(dict(base, problems=["source injoignable"]), urgent_only=True))
+        self.assertTrue(n(dict(base, first_run=True), urgent_only=True))
+
     def test_unreachable_sources_are_reported_not_silent(self):
         self._run(demo.fake_http, "c1")
         def down(url, data):

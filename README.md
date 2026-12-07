@@ -175,11 +175,15 @@ avec les sources du jour, **sans se reconnecter aux serveurs**, et ne prévient 
 | une **source ne répond pas** ou un audit est trop ancien | Le silence n'est jamais pris pour « tout va bien » |
 
 Notification par **e-mail** (SMTP de l'entreprise) ou **webhook** Slack, Discord, Teams, Mattermost ; option pour
-masquer les noms de serveurs. Le lundi, un message est envoyé même sans changement : preuve que la veille tourne.
+masquer les noms de serveurs, ou pour n'être prévenu que des urgences (KEV, P1). Le lundi, un message est envoyé
+même sans changement : preuve que la veille tourne.
 
 ```
 13 7 * * *  /opt/check_sec/deploy/cron/checksec-cron.sh veille >> /var/log/checksec/veille.log 2>&1
 ```
+
+Aussi fourni : **timer systemd**, exécution **dans Docker** (`docker compose run --rm --no-deps bastion veille`
+depuis la racine du dépôt) et **tâche planifiée Windows**.
 
 Mise en place en 15 minutes : **[docs/veille.md](docs/veille.md)**.
 
@@ -233,6 +237,7 @@ Détail : **[docs/sources-et-confidentialite.md](docs/sources-et-confidentialite
 
 | Version | Date | Contenu principal | Collecteur | Analyseur |
 |---|---|---|:-:|:-:|
+| **[1.5.0](CHANGELOG.md#150--2026-12-07)** | 2026-12-07 | Veille planifiée partout : systemd, Docker depuis la racine, tâche Windows, notifications urgentes seulement | 1.0.0 | 1.5.0 |
 | **[1.4.0](CHANGELOG.md#140--2026-12-03)** | 2026-12-03 | Veille quotidienne gratuite : nouvelles failles uniquement, e-mail / Slack / Discord / Teams, lanceur cron | 1.0.0 | 1.4.0 |
 | **[1.3.0](CHANGELOG.md#130--2026-12-03)** | 2026-12-03 | Sources officielles traçables pour chaque CVE, résultats privés (fichiers 0600) | 1.0.0 | 1.3.0 |
 | **[1.2.0](CHANGELOG.md#120--2026-12-03)** | 2026-12-03 | Périmètre : `scan-all`, `perimetre`, matrices d'exposition et d'accès, documentation restructurée | 1.0.0 | 1.2.0 |
@@ -282,11 +287,14 @@ check_sec/
 │   ├── cvss.py                 Calcul CVSS 3.x
 │   └── demo.py                 Scénario de démonstration (données fictives)
 ├── deploy/                     Installation / retrait sur un serveur audité
-│   └── cron/                   Lanceur des tâches planifiées, configuration, crontab d'exemple
+│   ├── cron/                   Lanceur des tâches planifiées, configuration, crontab d'exemple
+│   ├── systemd/                Service + timer de la veille quotidienne
+│   └── windows/                Veille via Docker Desktop + tâche planifiée Windows
 ├── lab/
 │   ├── docker/                 Laboratoire bastion + cible (demo.sh, demo.ps1)
 │   └── make-lab-vulnerable.sh  Variante sur VM Debian jetable
 ├── examples/                   Rapports de démonstration, inventaire, VEX et exceptions d'exemple
+├── compose.yaml                Docker depuis la racine (reprend lab/docker/docker-compose.yml)
 ├── docs/                       Documentation détaillée
 ├── tests/                      Tests automatisés (unittest)
 ├── tester.sh                   Tests + démonstration en une commande
