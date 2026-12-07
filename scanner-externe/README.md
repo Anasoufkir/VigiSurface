@@ -1,0 +1,99 @@
+# VigiSurface – scanner d'exposition (étape 1)
+
+Version V01 – 07/12/2026 – Anas OUFKIR
+
+Scan externe non intrusif, note de A à F et rapport PDF de 2 pages pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
+
+## Ce que fait l'outil
+
+| Mode | Autorisation | Contrôles |
+| --- | --- | --- |
+| passif (pré-audit) | non requise | DNS, SPF/DKIM/DMARC/CAA, sous-domaines (crt.sh), ports et failles indexés (Shodan InternetDB), en-têtes HTTP et TLS du site comme un visiteur |
+| actif | AUT signée, en cours de validité | idem + nmap `-sT -sV` (sans script NSE, débit limité) sur les seules IP autorisées, correspondance NVD + KEV CISA + EPSS |
+
+- Version avec suffixe de distribution (Ubuntu, Debian, deb12u2…) : « À vérifier », jamais « Vulnérable ».
+- Toute action est journalisée dans `data/journal.jsonl` (début, fin, refus, IP source, référence AUT, IP scannées et exclues).
+- Une IP résolue mais absente de l'autorisation n'est pas scannée.
+- Un seul scan à la fois (VPS partagé).
+
+## Installation sur le VPS
+
+```bash
+git clone https://github.com/Anasoufkir/VigiSurface.git && cd VigiSurface/scanner-externe
+cp .env.example .env
+sed -i "s/^VS_WEB_TOKEN=.*/VS_WEB_TOKEN=$(openssl rand -hex 24)/" .env
+sed -i "s/^VS_SOURCE_IP=.*/VS_SOURCE_IP=$(curl -4 -s ifconfig.me)/" .env
+mkdir -p data && sudo chown 10001:10001 data
+docker compose up -d --build
+docker compose logs -f
+grep VS_WEB_TOKEN .env
+```
+
+Interface : `https://<IP-du-VPS>:4443` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+
+## Sécurité du port 4443
+
+Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp --dport 4443 ! -s <VOTRE_IP> -j DROP
+sudo apt install -y iptables-persistent && sudo netfilter-persistent save
+```
+
+Ou écouter seulement en local et passer par un tunnel SSH :
+
+```bash
+sed -i "s/^VS_BIND=.*/VS_BIND=127.0.0.1/" .env && docker compose up -d
+ssh -L 4443:127.0.0.1:4443 <utilisateur>@<IP-du-VPS>
+```
+
+Certificat Let's Encrypt existant (Caddy, certbot) : copier `cert.pem` et `key.pem` dans `data/tls/` puis `docker compose restart`.
+
+## Utilisation en ligne de commande
+
+```bash
+docker compose exec vigisurface vigisurface autorisation ajouter --reference AUT-2026-001 --client "Exemple SARL" -d exemple.fr -d www.exemple.fr -i 203.0.113.10 --debut 2026-12-10 --fin 2027-12-09 --signee --document autorisations/AUT-2026-001.pdf
+docker compose exec vigisurface vigisurface autorisation lister
+docker compose exec vigisurface vigisurface scan exemple.fr --mode passif
+docker compose exec vigisurface vigisurface scan exemple.fr --mode actif
+docker compose exec vigisurface vigisurface scan exemple.fr --mode actif --marque "ESN Partenaire"
+docker compose exec vigisurface vigisurface rapport <scan_id>
+docker compose exec vigisurface vigisurface journal -n 50
+docker compose exec vigisurface vigisurface autorisation supprimer AUT-2026-001
+```
+
+Résultats : `data/scans/<scan_id>/rapport.pdf` et `resultat.json`.
+
+## Réglages (.env)
+
+| Variable | Rôle |
+| --- | --- |
+| VS_WEB_TOKEN | jeton d'accès web (16 caractères min.) |
+| VS_SOURCE_IP | IP source inscrite au journal et dans l'autorisation |
+| VS_NVD_API_KEY | clé NVD gratuite, conseillée (sinon 1 requête / 6 s) |
+| VS_NMAP_MAX_RATE | paquets/s max (50 par défaut) |
+| VS_NMAP_TOP_PORTS | nombre de ports testés (1000 par défaut) |
+| VS_OFFLINE | 1 = aucune base externe (tests) |
+| VS_BIND | 0.0.0.0 ou 127.0.0.1 |
+
+Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
+
+## Note A-F
+
+Pénalités : critique 40, élevée 20, moyenne 8, faible 3 ; divisées par 2 si « À vérifier » ; plafond 60 par catégorie. A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 45, E ≥ 30, F sinon. Faille KEV confirmée : E au mieux. Critique confirmée : D au mieux. KEV à vérifier : C au mieux.
+
+## Développement
+
+```bash
+uv venv -p 3.12 .venv && . .venv/bin/activate
+uv pip install -e ".[dev]"
+pytest -q
+```
+
+## Limites connues
+
+- TLS vérifié en Python (certificat, TLS 1.0/1.1/1.3), pas de testssl.sh : pas d'analyse fine des suites de chiffrement.
+- Correspondance des failles par CPE nmap : faux positifs possibles, d'où le statut « À vérifier » pour les versions de distribution.
+- OSV n'est pas utilisé pour le scan externe ; il servira à l'analyse interne (offre Complet), où les versions de paquets sont exactes.
+- DKIM : seuls les sélecteurs courants sont testés.
+- Pas de base de données ni de planification (étapes 2 et suivantes).

@@ -1,0 +1,11 @@
+- reference: AUT-2026-001
+  client: Exemple SARL
+  domaines:
+  - exemple.fr
+  - www.exemple.fr
+  ips:
+  - 203.0.113.10/32
+  debut: '2026-12-10'
+  fin: '2027-12-09'
+  signee: true
+  document: autorisations/AUT-2026-001.pdf

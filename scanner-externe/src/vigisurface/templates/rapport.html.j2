@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ brand }} – {{ r.target }}</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 16mm 14mm;
+  @bottom-left { content: "{{ brand }} · Confidentiel · {{ r.target }}"; font-size: 7.5pt; color: #6b7685; }
+  @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 7.5pt; color: #6b7685; } }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #13233A; line-height: 1.35; margin: 0; }
+.band { background: #13233A; color: #fff; padding: 9mm 8mm 7mm; margin: -14mm -14mm 6mm; display: flex; align-items: center; }
+.band svg { width: 15mm; height: 17mm; margin-right: 5mm; }
+.band h1 { font-size: 17pt; margin: 0; letter-spacing: .5px; }
+.band p { margin: 1mm 0 0; color: #c9d2de; font-size: 9pt; }
+.accent { color: #E8743B; }
+.meta { width: 100%; border-collapse: collapse; margin-bottom: 5mm; font-size: 8.5pt; }
+.meta td { padding: 1mm 2mm; border-bottom: 1px solid #e3e7ed; }
+.meta td.k { color: #6b7685; width: 32mm; }
+.hero { display: flex; align-items: center; margin-bottom: 5mm; }
+.grade { width: 34mm; height: 34mm; border-radius: 50%; color: #fff; font-size: 46pt; font-weight: bold;
+  text-align: center; line-height: 34mm; flex: none; margin-right: 7mm; }
+.hero h2 { margin: 0 0 2mm; font-size: 13pt; }
+.hero p { margin: 0; font-size: 10pt; }
+.counts { display: flex; gap: 2mm; margin: 0 0 6mm; }
+.count { flex: 1; border: 1px solid #e3e7ed; border-radius: 2mm; padding: 2.5mm; text-align: center; }
+.count b { display: block; font-size: 15pt; }
+h3 { font-size: 11.5pt; border-left: 3px solid #E8743B; padding-left: 2.5mm; margin: 5mm 0 3mm; }
+ol.prio { padding-left: 5mm; margin: 0; }
+ol.prio li { margin-bottom: 2.5mm; }
+ol.prio .t { font-weight: bold; }
+ol.prio .r { color: #3c4a5c; }
+.tag { display: inline-block; font-size: 7pt; padding: .3mm 1.5mm; border-radius: 1mm; color: #fff; font-weight: bold; }
+.critique { background: #B3261E; } .haute { background: #E8743B; } .moyenne { background: #E8B53B; color: #13233A; }
+.basse { background: #7d8b9c; } .info { background: #c9d2de; color: #13233A; }
+.verif { background: #fff; color: #13233A; border: 1px solid #13233A; }
+.kev { background: #13233A; }
+table.f { width: 100%; border-collapse: collapse; font-size: 7.8pt; }
+table.f th { background: #13233A; color: #fff; text-align: left; padding: 1.5mm; }
+table.f td { padding: 1.4mm 1.5mm; border-bottom: 1px solid #e3e7ed; vertical-align: top; }
+table.f tr:nth-child(even) td { background: #f6f8fa; }
+.small { font-size: 7.5pt; color: #4b5869; }
+.cols { display: flex; gap: 6mm; }
+.cols > div { flex: 1; }
+.page2 { page-break-before: always; }
+.box { background: #f6f8fa; border-radius: 2mm; padding: 3mm; }
+</style>
+</head>
+<body>
+<div class="band">
+  <svg viewBox="0 0 60 70" xmlns="http://www.w3.org/2000/svg"><path d="M30 2 L56 12 V34 C56 51 44 62 30 68 C16 62 4 51 4 34 V12 Z" fill="#E8743B"/><path d="M30 10 L49 17 V34 C49 47 41 55 30 60 C19 55 11 47 11 34 V17 Z" fill="#13233A"/><circle cx="30" cy="34" r="9" fill="none" stroke="#fff" stroke-width="3"/><circle cx="30" cy="34" r="3" fill="#E8743B"/></svg>
+  <div>
+    <h1>{{ brand }}</h1>
+    <p>Rapport d'exposition Internet · <span class="accent">ce qu'un attaquant voit de vos serveurs</span></p>
+  </div>
+</div>
+
+<table class="meta">
+  <tr><td class="k">Cible</td><td><b>{{ r.target }}</b>{% if r.client %} · {{ r.client }}{% endif %}</td>
+      <td class="k">Date</td><td>{{ r.started_at.strftime("%d/%m/%Y") }}</td></tr>
+  <tr><td class="k">Type d'analyse</td><td>{% if r.mode == Mode.actif %}Scan externe non intrusif{% else %}Pré-audit passif (sources publiques){% endif %}</td>
+      <td class="k">Autorisation</td><td>{{ r.authorization_ref or "Non requise (passif)" }}</td></tr>
+</table>
+
+<div class="hero">
+  <div class="grade" style="background: {{ grade_color }}">{{ r.grade }}</div>
+  <div>
+    <h2>Note globale : {{ r.grade }} ({{ r.score }}/100)</h2>
+    <p>{{ grade_text }}</p>
+  </div>
+</div>
+
+<div class="counts">
+  {% for sev in [Severity.critique, Severity.haute, Severity.moyenne, Severity.basse] %}
+  <div class="count"><b>{{ counts[sev.value] }}</b><span class="tag {{ sev.value }}">{{ SEV_LABEL[sev] }}</span></div>
+  {% endfor %}
+  <div class="count"><b>{{ open_ports|length }}</b>ports ouverts</div>
+</div>
+
+<h3>Vos priorités</h3>
+{% if priorities %}
+<ol class="prio">
+{% for f in priorities %}
+  <li><span class="t">{{ f.title }}</span> <span class="tag {{ f.severity.value }}">{{ SEV_LABEL[f.severity] }}</span>
+  {% if f.status == Status.a_verifier %}<span class="tag verif">À vérifier</span>{% endif %}
+  {% if f.kev %}<span class="tag kev">Exploitée activement</span>{% endif %}
+  <br><span class="r">{{ f.recommendation }}</span></li>
+{% endfor %}
+</ol>
+{% else %}
+<p>Aucune action prioritaire. Continuez à appliquer les mises à jour chaque mois.</p>
+{% endif %}
+
+<h3>Comment lire ce rapport</h3>
+<p class="small">« Vulnérable » : la version annoncée correspond à une faille publiée. « À vérifier » : la version porte une marque de distribution (Debian, Ubuntu…) ; le correctif a pu être appliqué sans changer le numéro, votre prestataire doit le confirmer. « Exploitée activement » : la faille figure au catalogue KEV de la CISA.</p>
+
+<div class="page2">
+<h3>Détail des constats</h3>
+<table class="f">
+  <tr><th style="width:17mm">Gravité</th><th style="width:20mm">Domaine</th><th>Constat</th><th style="width:33mm">Élément</th></tr>
+  {% for f in table %}
+  <tr>
+    <td><span class="tag {{ f.severity.value }}">{{ SEV_LABEL[f.severity] }}</span>{% if f.status == Status.a_verifier %}<br><span class="tag verif">À vérifier</span>{% endif %}</td>
+    <td>{{ f.category }}</td>
+    <td><b>{{ f.title }}</b>{% if f.detail %}<br>{{ f.detail|truncate(130) }}{% endif %}
+      {% if f.cves %}<br><span class="small">{{ f.cves[:5]|join(", ") }}{% if f.cves|length > 5 %}…{% endif %}{% if f.epss %} · EPSS max {{ "%.0f"|format(f.epss * 100) }} %{% endif %}</span>{% endif %}</td>
+    <td class="small">{{ f.asset|truncate(40) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Aucun constat.</td></tr>
+  {% endfor %}
+</table>
+{% if hidden > 0 %}<p class="small">{{ hidden }} autre(s) constat(s) de moindre importance figurent dans l'export détaillé.</p>{% endif %}
+
+<div class="cols">
+  <div>
+    <h3>Ce qui a été vérifié</h3>
+    <p class="small">
+    {% if r.mode == Mode.actif %}Ports et services exposés ({{ r.ips_scanned|join(", ") or "aucune IP autorisée" }}), versions annoncées et failles publiées (NVD, KEV CISA, EPSS), {% else %}Données publiques indexées (ports, failles signalées), journaux de certificats ({{ r.subdomains|length }} sous-domaine(s)), {% endif %}
+    certificat et protocoles TLS, en-têtes de sécurité HTTP, DNS et e-mail (SPF, DKIM, DMARC, CAA).</p>
+    {% if r.errors %}<p class="small"><b>Remarques :</b> {{ r.errors|join(" ; ")|truncate(300) }}</p>{% endif %}
+  </div>
+  <div>
+    <h3>Méthode et limites</h3>
+    <p class="small">Analyse externe non intrusive : aucune tentative d'exploitation, de connexion ou de mot de passe, débit limité. Elle ne remplace pas un test d'intrusion et l'absence d'alerte ne vaut pas absence de risque. Résultats confidentiels, réservés au client.</p>
+  </div>
+</div>
+
+<div class="box small">
+  Prochaine étape : un échange de 15 minutes pour passer en revue ces priorités. Suivi mensuel avec alertes en cas de nouvelle faille critique : offre Essentiel.
+  <br>Référence du scan : {{ r.scan_id }}{% if r.authorization_ref %} · Autorisation {{ r.authorization_ref }}{% endif %}
+</div>
+</div>
+</body>
+</html>

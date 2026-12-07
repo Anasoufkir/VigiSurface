@@ -1,0 +1,35 @@
+:root { --navy: #13233A; --orange: #E8743B; --grey: #e3e7ed; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: var(--navy); background: #f4f6f9; font-size: 15px; }
+header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 18px; }
+.logo { font-size: 20px; font-weight: 600; }
+.logo b { color: var(--orange); }
+.tagline { color: #c9d2de; font-size: 13px; flex: 1; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+.card { background: #fff; border-radius: 8px; padding: 18px 22px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.narrow { max-width: 420px; margin: 60px auto; }
+h2 { margin-top: 0; font-size: 17px; border-left: 3px solid var(--orange); padding-left: 8px; }
+input, select { padding: 8px 10px; border: 1px solid #c3cbd6; border-radius: 5px; font-size: 14px; }
+button { background: var(--orange); color: #fff; border: 0; border-radius: 5px; padding: 9px 16px; cursor: pointer; font-size: 14px; }
+button.link { background: none; color: var(--orange); padding: 0; }
+.logout button { background: transparent; border: 1px solid #c9d2de; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row input[name=cible] { flex: 1; min-width: 220px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.grid label { display: flex; flex-direction: column; font-size: 13px; gap: 4px; }
+.grid label.check { flex-direction: row; align-items: center; }
+form label { display: block; margin-bottom: 12px; }
+form label input[type=password] { width: 100%; margin-top: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; background: var(--navy); color: #fff; padding: 7px; font-weight: 500; }
+td { padding: 7px; border-bottom: 1px solid var(--grey); }
+table.small td { font-size: 12.5px; padding: 4px 7px; }
+.job { margin-top: 10px; padding: 9px 12px; border-radius: 5px; background: #eef2f7; }
+.job.termine { background: #e5f4ea; }
+.job.refuse, .job.erreur { background: #fbe9e7; }
+.err, .ko { color: #B3261E; }
+.ok { color: #2E9E5B; }
+.grade { display: inline-block; width: 26px; text-align: center; border-radius: 4px; color: #fff; font-weight: 700; }
+.gA { background: #2E9E5B; } .gB { background: #7DB343; } .gC { background: #E8B53B; }
+.gD { background: #E8743B; } .gE { background: #D9542B; } .gF { background: #B3261E; }
+a { color: var(--orange); }

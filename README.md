@@ -286,6 +286,7 @@ check_sec/
 │   ├── privacy.py              Confidentialité : fichiers 0600, ce qui est envoyé ou non
 │   ├── cvss.py                 Calcul CVSS 3.x
 │   └── demo.py                 Scénario de démonstration (données fictives)
+├── scanner-externe/            VigiSurface : scan externe non intrusif, note A-F, PDF, interface web 4443 (voir son README)
 ├── deploy/                     Installation / retrait sur un serveur audité
 │   ├── cron/                   Lanceur des tâches planifiées, configuration, crontab d'exemple
 │   ├── systemd/                Service + timer de la veille quotidienne

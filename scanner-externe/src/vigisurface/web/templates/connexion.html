@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h2>Connexion</h2>
+  {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
+  <form method="post" action="/connexion">
+    <label>Jeton d'accès <input type="password" name="jeton" required autofocus autocomplete="current-password"></label>
+    <button type="submit">Se connecter</button>
+  </form>
+</section>
+{% endblock %}
