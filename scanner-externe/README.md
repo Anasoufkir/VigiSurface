@@ -57,6 +57,8 @@ sed -i "s/^VS_BIND=.*/VS_BIND=127.0.0.1/" .env && docker compose up -d
 ssh -L 4443:127.0.0.1:4443 <utilisateur>@<IP-du-VPS>
 ```
 
+Derrière nginx (nginx écoute sur 4443, le conteneur sur 127.0.0.1:8443) : `VS_BIND=127.0.0.1` et `VS_PORT=8443` dans `.env`, puis `proxy_pass https://127.0.0.1:8443;` avec `proxy_ssl_verify off;`.
+
 Certificat Let's Encrypt existant (Caddy, certbot) : copier `cert.pem` et `key.pem` dans `data/tls/` puis `docker compose restart`.
 
 ## Utilisation en ligne de commande
@@ -85,6 +87,7 @@ Résultats : `data/scans/<scan_id>/rapport.pdf` et `resultat.json`.
 | VS_NMAP_TOP_PORTS | nombre de ports testés (1000 par défaut) |
 | VS_OFFLINE | 1 = aucune base externe (tests) |
 | VS_BIND | 0.0.0.0 ou 127.0.0.1 |
+| VS_PORT | port publié sur l'hôte (4443, ou 8443 derrière nginx) |
 
 Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 
