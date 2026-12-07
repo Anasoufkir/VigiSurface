@@ -19,7 +19,9 @@ Scan externe non intrusif, note de A à F et rapport PDF de 2 pages pour dirigea
 ## Installation sur le VPS
 
 ```bash
-git clone https://github.com/Anasoufkir/VigiSurface.git && cd VigiSurface/scanner-externe
+sudo git clone https://github.com/Anasoufkir/VigiSurface.git /opt/vigisurface
+sudo chown -R $USER:$USER /opt/vigisurface
+cd /opt/vigisurface/scanner-externe
 cp .env.example .env
 sed -i "s/^VS_WEB_TOKEN=.*/VS_WEB_TOKEN=$(openssl rand -hex 24)/" .env
 sed -i "s/^VS_SOURCE_IP=.*/VS_SOURCE_IP=$(curl -4 -s ifconfig.me)/" .env
