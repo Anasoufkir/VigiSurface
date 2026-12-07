@@ -3,6 +3,7 @@
 #
 #   ./demo.sh            scénario complet : scan → référence → compromission → nouveau scan
 #   docker compose up -d démarre seulement la cible (la clé du bastion est créée automatiquement)
+#   docker compose run --rm --no-deps bastion veille   veille quotidienne (aussi depuis la racine : compose.yaml)
 #
 # Réseau isolé avec IP fixes : la clé n'est acceptée que depuis l'IP du bastion.
 name: checksec-lab
@@ -48,8 +49,12 @@ services:
       - ./reports:/reports
       - ./baselines:/baselines
       - cache:/cache
+      - ./config:/config:ro    # surveillance.txt (produits surveillés) pour la veille
     environment:
       CHECKSEC_OPTS: ${CHECKSEC_OPTS:-}
+      # Secrets de notification de la veille : transmis depuis l'environnement, jamais en argument
+      CHECKSEC_WEBHOOK: ${CHECKSEC_WEBHOOK:-}
+      CHECKSEC_SMTP_PASSWORD: ${CHECKSEC_SMTP_PASSWORD:-}
       # Laboratoire uniquement : rapports lisibles depuis la machine hôte (en production : fichiers 0600)
       CHECKSEC_PRIVATE: "0"
     depends_on:

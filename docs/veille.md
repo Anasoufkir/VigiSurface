@@ -9,6 +9,10 @@ intéressent, sans service payant et sans que vos données quittent votre infras
 
 1. [Le principe](#1-le-principe)
 2. [Mise en place en 15 minutes](#2-mise-en-place-en-15-minutes)
+   - [Planifier avec cron](#25-planification-avec-cron)
+   - [Planifier avec systemd](#26-planification-avec-systemd-recommandé-sur-un-serveur)
+   - [Veille dans Docker](#27-veille-dans-docker-sans-python-sur-lhôte)
+   - [Windows : tâche planifiée](#28-windows--tâche-planifiée-facultatif)
 3. [Choisir le canal de notification (gratuit)](#3-choisir-le-canal-de-notification-gratuit)
 4. [Lire une alerte et réagir](#4-lire-une-alerte-et-réagir)
 5. [Compléter avec les sources de la communauté](#5-compléter-avec-les-sources-de-la-communauté)
@@ -77,14 +81,102 @@ La première exécution enregistre l'état initial et envoie un résumé (« N C
 sudo install -d -m 700 -o "$USER" /var/log/checksec
 ```
 
-**2.5 Planification** — `crontab -e`, puis coller (modèle : `deploy/cron/crontab.example`, adapter le chemin) :
+### 2.5 Planification avec cron
+
+`crontab -e`, puis coller (modèle : `deploy/cron/crontab.example`, adapter le chemin) :
 ```
 47 5 * * 1  /opt/check_sec/deploy/cron/checksec-cron.sh scan   >> /var/log/checksec/scan.log   2>&1
 13 7 * * *  /opt/check_sec/deploy/cron/checksec-cron.sh veille >> /var/log/checksec/veille.log 2>&1
 ```
 Audit chaque lundi à 5 h 47, veille chaque jour à 7 h 13.
 
-**Laboratoire Docker** : `docker compose run --rm bastion veille` (depuis `lab/docker`).
+### 2.6 Planification avec systemd (recommandé sur un serveur)
+
+Alternative à cron : journal centralisé (`journalctl`), rattrapage si le serveur était éteint, état visible.
+Fichiers : `deploy/systemd/checksec-veille.service` et `.timer`.
+
+```bash
+sudo cp deploy/systemd/checksec-veille.service deploy/systemd/checksec-veille.timer /etc/systemd/system/
+```
+```bash
+sudo systemctl edit checksec-veille.service
+```
+Dans l'éditeur, indiquer le compte propriétaire de `/etc/checksec/checksec.env` (et le chemin du dépôt s'il
+n'est pas dans `/opt/check_sec`) :
+```ini
+[Service]
+User=admin
+ExecStart=
+ExecStart=/opt/check_sec/deploy/cron/checksec-cron.sh veille
+```
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now checksec-veille.timer
+```
+
+| Action | Commande |
+|---|---|
+| Prochaine exécution | `systemctl list-timers checksec-veille.timer` |
+| Essai immédiat | `sudo systemctl start checksec-veille.service` |
+| Journal | `journalctl -u checksec-veille -n 50` |
+| Changer l'heure | `sudo systemctl edit checksec-veille.timer` → `[Timer]` `OnCalendar=` (vide) puis `OnCalendar=*-*-* 06:30:00` |
+
+Les codes 1 (changements) et 2 (urgent) sont des exécutions **réussies** ; seul le code 3 (problème) met l'unité en
+échec, ce qui la fait apparaître dans `systemctl --failed` et dans votre supervision.
+
+### 2.7 Veille dans Docker (sans Python sur l'hôte)
+
+La veille peut tourner dans le conteneur `bastion`. Un fichier `compose.yaml` à la **racine** du dépôt permet de
+lancer les commandes depuis la racine (il reprend `lab/docker/docker-compose.yml`) :
+
+| Depuis… | Commande |
+|---|---|
+| la racine du dépôt | `docker compose run --rm --no-deps bastion veille` |
+| `lab/docker` | `docker compose run --rm --no-deps bastion veille` |
+| n'importe où (cron, systemd) | `docker compose -f /opt/check_sec/compose.yaml run --rm --no-deps bastion veille` |
+| Compose < 2.20 (sans `include`) | `docker compose -f /opt/check_sec/lab/docker/docker-compose.yml run --rm --no-deps bastion veille` |
+
+L'erreur `no configuration file provided: not found` signifie que la commande a été lancée dans un dossier sans
+fichier Compose : utiliser l'une des formes ci-dessus. `--no-deps` évite de démarrer la cible du laboratoire, inutile
+pour la veille.
+
+Pour la planifier avec les notifications, mettre dans `/etc/checksec/checksec.env` :
+```bash
+CHECKSEC_DOCKER="1"
+CHECKSEC_SURVEILLER="/config/surveillance.txt"
+```
+Le lanceur (`checksec-cron.sh veille`, donc cron **et** systemd ci-dessus) exécute alors la veille dans le
+conteneur, en lui transmettant webhook et mot de passe SMTP par l'environnement. Le compte qui lance la tâche doit
+appartenir au groupe `docker`.
+
+| Sur l'hôte | Dans le conteneur | Contenu |
+|---|---|---|
+| `lab/docker/reports/` | `/reports` | Collectes analysées, état et résumés de la veille |
+| `lab/docker/config/` | `/config` (lecture seule) | `surveillance.txt` (produits surveillés) |
+
+> Le conteneur `bastion` est celui du laboratoire : ses fichiers sont lisibles depuis l'hôte (`CHECKSEC_PRIVATE=0`).
+> Sur un bastion de production, préférez Python sur l'hôte (fichiers en `600`), ou restreignez les droits du dossier
+> `lab/docker/reports` (`chmod 700`).
+
+### 2.8 Windows : tâche planifiée (facultatif)
+
+Pour faire tourner la veille sur un poste Windows avec Docker Desktop. Configuration au même format que
+`checksec.env.example`, dans `%ProgramData%\check_sec\checksec.env`, réservée à votre compte :
+```powershell
+icacls "$env:ProgramData\check_sec\checksec.env" /inheritance:r /grant:r "$($env:USERNAME):F"
+```
+Installer la tâche (chaque jour à 7 h 13, rattrapée si le poste était éteint) :
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\installer-tache-veille.ps1
+```
+
+| Action | Commande |
+|---|---|
+| Essai immédiat | `Start-ScheduledTask -TaskName 'check_sec - veille quotidienne'` |
+| Autre heure | `installer-tache-veille.ps1 -Heure 08:30` |
+| Journal | `%ProgramData%\check_sec\logs\veille.log` |
+| Supprimer | `installer-tache-veille.ps1 -Supprimer` |
+
+La tâche s'exécute sous votre compte, session ouverte : Docker Desktop ne tourne qu'avec la session.
 
 ---
 
@@ -106,6 +198,11 @@ Audit chaque lundi à 5 h 47, veille chaque jour à 7 h 13.
 Les secrets (mot de passe SMTP, URL de webhook) se placent **uniquement** dans `/etc/checksec/checksec.env`
 (variables `CHECKSEC_SMTP_PASSWORD`, `CHECKSEC_WEBHOOK`) : jamais dans la crontab ni sur la ligne de commande, où
 ils seraient visibles dans la liste des processus.
+
+**Être prévenu seulement des urgences** : avec `CHECKSEC_NOTIFIER="urgent"`, un message n'est envoyé que pour une
+nouvelle CVE **P1**, une faille qui entre dans le catalogue **CISA KEV** (sur vos serveurs ou un produit surveillé),
+ou un **problème** (source injoignable…). Les autres changements restent dans le résumé du jour sur le bastion, et
+le message du lundi est toujours envoyé.
 
 > Les formats `slack`, `discord` et `teams` suivent la documentation publique de ces services ; l'envoi a été testé
 > vers un serveur local, pas vers ces services eux-mêmes. Faites un essai (étape 2.3) après configuration.
@@ -163,6 +260,7 @@ Pour une plateforme de suivi complète, les SBOM produits par check_sec (`*.sbom
 | `--surveiller FICHIER` | Produits à surveiller (mots-clés) |
 | `--masquer-hotes` | Alias à la place des noms de serveurs dans les notifications |
 | `--toujours` | Notifier même sans changement |
+| `--seulement-urgent` | Ne notifier que les alertes urgentes (KEV, P1) et les problèmes |
 | `--rapports` | Régénérer aussi les rapports HTML avec les sources du jour |
 | `--mail-to`, `--mail-from`, `--smtp-host`, `--smtp-port`, `--smtp-user`, `--smtp-tls` | E-mail (mot de passe : `CHECKSEC_SMTP_PASSWORD`) |
 | `--webhook-format slack\|discord\|teams\|json` | Format du webhook (URL : `CHECKSEC_WEBHOOK`) |

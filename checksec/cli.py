@@ -157,8 +157,7 @@ def cmd_veille(args) -> int:
     privacy.write_private(os.path.join(reports_dir, "veille", f"veille-{day}.txt"), veille.render_text(s))
     print(text)
     code = veille.exit_code(s)
-    should_send = args.toujours or s["first_run"] or s["events"] or s["problems"]
-    if not should_send:
+    if not veille.should_notify(s, always=args.toujours, urgent_only=args.seulement_urgent):
         return code
     subject = (f"[check_sec] {s['urgent']} alerte(s) urgente(s) — veille du {day}" if s["urgent"]
                else f"[check_sec] veille du {day} — {len(s['events'])} changement(s)")
@@ -249,6 +248,8 @@ def main(argv=None) -> int:
     v.add_argument("--surveiller", help="liste de produits à surveiller (un mot-clé par ligne)")
     v.add_argument("--rapports", action="store_true", help="régénérer aussi les rapports HTML du jour")
     v.add_argument("--toujours", action="store_true", help="notifier même sans changement (preuve que la veille tourne)")
+    v.add_argument("--seulement-urgent", action="store_true",
+                   help="ne notifier que les alertes urgentes (KEV, P1) et les problèmes ; le reste reste dans le résumé")
     v.add_argument("--masquer-hotes", action="store_true", help="remplacer les noms de serveurs par un alias dans les notifications")
     v.add_argument("--mail-to", help="destinataires e-mail, séparés par des virgules")
     v.add_argument("--mail-from")

@@ -1,0 +1,14 @@
+# check_sec — point d'entrée Docker à la racine du dépôt.
+#
+# Permet de lancer le laboratoire et la veille depuis la racine, sans « cd lab/docker » :
+#   docker compose run --rm bastion veille
+#   docker compose run --rm --no-deps bastion veille     (sans démarrer la cible du laboratoire)
+#
+# La définition réelle reste dans lab/docker/docker-compose.yml : ses chemins relatifs
+# (reports/, baselines/, config/) sont résolus depuis lab/docker, quel que soit le dossier de lancement.
+# Ancienne version de Compose (< 2.20, sans « include ») : docker compose -f lab/docker/docker-compose.yml …
+# Même nom de projet que lab/docker : mêmes volumes (clé du bastion, cache) depuis les deux dossiers.
+name: checksec-lab
+
+include:
+  - lab/docker/docker-compose.yml

@@ -181,6 +181,13 @@ def _save_state(path: str, state: Dict) -> None:
     privacy.write_private(path, json.dumps(state, indent=1, ensure_ascii=False))
 
 
+def should_notify(s: Dict, always: bool = False, urgent_only: bool = False) -> bool:
+    """Envoyer une notification ? Les problèmes et la première exécution sont toujours signalés."""
+    if always or s["first_run"] or s["problems"]:
+        return True
+    return bool(s["urgent"]) if urgent_only else bool(s["events"])
+
+
 def exit_code(s: Dict) -> int:
     if s["problems"] and not s["events"]:
         return 3

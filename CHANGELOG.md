@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 | Version | Date | Type | Résumé | Collecteur | Analyseur | Compatibilité des données |
 |---|---|---|---|:-:|:-:|---|
+| [1.5.0](#150--2026-12-07) | 2026-12-07 | Mineure | Veille planifiée : systemd, Docker depuis la racine, Windows, urgences seulement | 1.0.0 | 1.5.0 | Compatible 1.4 |
 | [1.4.0](#140--2026-12-03) | 2026-12-03 | Mineure | Veille quotidienne gratuite et notifications | 1.0.0 | 1.4.0 | Compatible 1.3 ; la veille utilise les collectes existantes |
 | [1.3.0](#130--2026-12-03) | 2026-12-03 | Mineure | Sources officielles traçables pour chaque CVE, résultats privés | 1.0.0 | 1.3.0 | Compatible 1.2 ; réanalyser (`analyze`) une collecte pour obtenir les liens de sources |
 | [1.2.0](#120--2026-12-03) | 2026-12-03 | Mineure | Cartographie du périmètre, audit d'inventaire, documentation restructurée | 1.0.0 | 1.2.0 | Collectes et références 1.0 compatibles ; les rapports antérieurs n'alimentent pas les matrices d'exposition et d'accès |
@@ -18,6 +19,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 **Mettre à jour le collecteur sur les serveurs** n'est nécessaire que lorsque la colonne *Collecteur* change
 (voir [docs/installation.md](docs/installation.md#mettre-à-jour)). Jusqu'ici : jamais depuis 1.0.0.
+
+---
+
+## [1.5.0] — 2026-12-07
+
+### Ajouté
+| Élément | Détail |
+|---|---|
+| `compose.yaml` à la racine | `docker compose run --rm bastion veille` fonctionne depuis la racine du dépôt (corrige « no configuration file provided »). Reprend `lab/docker/docker-compose.yml` avec le même nom de projet (mêmes volumes). |
+| Veille dans Docker | `CHECKSEC_DOCKER="1"` : le lanceur exécute la veille dans le conteneur `bastion` (`--no-deps`, sans la cible). Webhook et mot de passe SMTP passés par l'environnement ; produits surveillés dans `lab/docker/config/`. |
+| systemd | `deploy/systemd/checksec-veille.service` et `.timer` : chaque jour à 7 h 13, rattrapage si le serveur était éteint, échec de l'unité seulement sur le code 3. |
+| Windows | `deploy/windows/checksec-veille.ps1` et `installer-tache-veille.ps1` : tâche planifiée quotidienne avec Docker Desktop. |
+| Urgences seulement | `veille --seulement-urgent` (`CHECKSEC_NOTIFIER="urgent"`) : notification uniquement pour KEV, P1 et problèmes ; le message du lundi reste envoyé. |
+| Documentation | `docs/veille.md` (cron, systemd, Docker, Windows), `docs/depannage.md`. |
 
 ---
 

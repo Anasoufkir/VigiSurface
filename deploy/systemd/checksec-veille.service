@@ -1,0 +1,26 @@
+# Veille quotidienne check_sec — exécutée par checksec-veille.timer.
+# Installation : voir docs/veille.md (section « Planifier avec systemd »).
+#   sudo cp deploy/systemd/checksec-veille.* /etc/systemd/system/
+#   sudo systemctl edit checksec-veille.service      (User= et chemins si différents)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now checksec-veille.timer
+[Unit]
+Description=check_sec : veille quotidienne des nouvelles failles (OSV, CISA KEV, FIRST EPSS)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# Compte administrateur du bastion, propriétaire de /etc/checksec/checksec.env (droits 600).
+# En mode Docker (CHECKSEC_DOCKER="1"), ce compte doit appartenir au groupe « docker ».
+User=checksec
+Environment=CHECKSEC_ENV=/etc/checksec/checksec.env
+ExecStart=/opt/check_sec/deploy/cron/checksec-cron.sh veille
+# 1 = changements, 2 = alerte urgente : la veille a fonctionné. Seul 3 (problème) marque l'unité en échec.
+SuccessExitStatus=1 2
+# Journal : journalctl -u checksec-veille
+StandardOutput=journal
+StandardError=journal
+# Durcissement : la veille n'écrit que dans le dossier du dépôt (rapports, état)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
