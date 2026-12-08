@@ -43,6 +43,7 @@ def run_scan(
     nmap_runner: Callable[..., list] | None = None,
     auth_store=None,
     client_id: int | None = None,
+    test_bypass: bool = False,
 ) -> ScanResult:
     say = progress or (lambda _m: None)
     journal = Journal(settings.journal_file)
@@ -52,7 +53,11 @@ def run_scan(
         raise ScanRefused(str(exc)) from exc
     scan_id = scan_id or new_scan_id()
     auth = None
-    if mode == Mode.actif:
+    bypass = test_bypass and settings.test_mode and mode == Mode.actif
+    if bypass:
+        journal.write("scan_sans_autorisation", scan_id=scan_id, cible=target, operateur=operator,
+                      motif="mode test (VS_MODE_TEST=1)", ip_source=settings.source_ip)
+    elif mode == Mode.actif:
         try:
             store = auth_store or DbAuthorizationStore(settings, client_id)
             auth = store.find_for_target(target, date.today())
@@ -63,7 +68,7 @@ def run_scan(
 
     result = ScanResult(scan_id=scan_id, target=target, mode=mode,
                         started_at=datetime.now(timezone.utc),
-                        authorization_ref=auth.reference if auth else None,
+                        authorization_ref=auth.reference if auth else ("MODE-TEST" if bypass else None),
                         client=auth.client if auth else None)
     journal.write("scan_debut", scan_id=scan_id, cible=target, mode=mode.value, operateur=operator,
                   autorisation=result.authorization_ref, ip_source=settings.source_ip)
@@ -127,8 +132,19 @@ def _passive(result, target, host_is_ip, settings, vulndb, say) -> None:
 
 
 def _active(result, target, auth, settings, vulndb, say, nmap_runner) -> None:
-    result.ips_scanned = [ip for ip in result.ips if auth.covers_ip(ip)]
-    result.ips_excluded = [ip for ip in result.ips if not auth.covers_ip(ip)]
+    from .authz import validate_target
+
+    def allowed(ip: str) -> bool:
+        if auth is not None:
+            return auth.covers_ip(ip)
+        try:  # mode test : toute IP publique résolue
+            validate_target(ip)
+            return True
+        except ValueError:
+            return False
+
+    result.ips_scanned = [ip for ip in result.ips if allowed(ip)]
+    result.ips_excluded = [ip for ip in result.ips if not allowed(ip)]
     if result.ips_excluded:
         result.errors.append("IP hors autorisation, non scannées : " + ", ".join(result.ips_excluded))
     if result.ips_scanned:

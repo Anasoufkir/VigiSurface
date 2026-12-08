@@ -32,18 +32,58 @@ def queue_length(settings: Settings) -> int | None:
         return None
 
 
-def enqueue(settings: Settings, func, *args) -> None:
+class ScanCancelled(Exception):
+    pass
+
+
+def enqueue(settings: Settings, func, *args, job_id: str | None = None) -> None:
     """File Redis (RQ, un seul worker = un scan à la fois) ; sans Redis : fil local (développement)."""
     if os.environ.get("VS_TACHES_SYNCHRONES") == "1":
         func(*args)
     elif settings.redis_url:
-        _queue(settings).enqueue(func, *args, job_timeout=JOB_TIMEOUT)
+        _queue(settings).enqueue(func, *args, job_timeout=JOB_TIMEOUT, job_id=job_id)
     else:
         threading.Thread(target=func, args=args, daemon=True).start()
 
 
 def enqueue_scan(settings: Settings, scan_id: str) -> None:
-    enqueue(settings, execute_scan, scan_id)
+    enqueue(settings, execute_scan, scan_id, job_id=f"scan-{scan_id}")
+
+
+def cancel_scan(settings: Settings, scan_id: str, operator: str = "") -> bool:
+    """Arrête un scan en attente ou en cours : statut « annulé », tâche RQ annulée ou processus (nmap compris) tué."""
+    with session_scope(settings) as s:
+        row = s.get(Scan, scan_id)
+        if row is None or row.statut not in ("en_attente", "en_cours"):
+            return False
+        was_running = row.statut == "en_cours"
+        row.statut, row.message, row.fin = "annulé", f"Arrêté par {operator or 'l’administrateur'}", \
+            datetime.now(timezone.utc)
+        cible = row.cible
+    if settings.redis_url:
+        try:
+            from redis import Redis
+            from rq.command import send_stop_job_command
+            from rq.job import Job
+
+            conn = Redis.from_url(settings.redis_url)
+            job_id = f"scan-{scan_id}"
+            if was_running:
+                send_stop_job_command(conn, job_id)
+            else:
+                Job.fetch(job_id, connection=conn).cancel()
+        except Exception as exc:  # noqa: BLE001
+            Journal(settings.journal_file).write("annulation_erreur", scan_id=scan_id, erreur=str(exc)[:300])
+    Journal(settings.journal_file).write("scan_annule", scan_id=scan_id, cible=cible, operateur=operator)
+    return True
+
+
+def _progress(settings: Settings, scan_id: str, message: str) -> None:
+    with session_scope(settings) as s:
+        row = s.get(Scan, scan_id)
+        if row.statut == "annulé":
+            raise ScanCancelled()
+        row.message = message[:400]
 
 
 def _set(settings: Settings, scan_id: str, **fields) -> None:
@@ -62,10 +102,11 @@ def execute_scan(scan_id: str) -> str:
         row.statut, row.debut, row.message = "en_cours", datetime.now(timezone.utc), "Démarrage"
         target, mode, marque, client_id = row.cible, Mode(row.mode), row.marque, row.client_id
         operateur = row.operateur or row.origine
+        test_bypass = row.origine in ("manuel", "cli")
     try:
         result = run_scan(target, mode, settings, operator=operateur, scan_id=scan_id, client_id=client_id,
-                          progress=lambda m: _set(settings, scan_id, message=m[:400]))
-        _set(settings, scan_id, message="Génération du PDF")
+                          progress=lambda m: _progress(settings, scan_id, m), test_bypass=test_bypass)
+        _progress(settings, scan_id, "Génération du PDF")
         write_pdf(result, scan_dir(settings, scan_id) / "rapport.pdf", marque)
         counts = result.counts()
         _set(settings, scan_id, statut="terminé", message=f"Note {result.grade}", note=result.grade,
@@ -73,6 +114,8 @@ def execute_scan(scan_id: str) -> str:
              constats=sum(1 for f in result.findings if f.confirmed),
              autorisation_ref=result.authorization_ref, resultat=result.model_dump(mode="json"),
              fin=datetime.now(timezone.utc))
+    except ScanCancelled:
+        return "annulé"
     except ScanRefused as exc:
         _set(settings, scan_id, statut="refusé", message=str(exc)[:400], fin=datetime.now(timezone.utc))
         after_refusal(settings, scan_id, str(exc))

@@ -82,3 +82,4 @@ textarea { width: 100%; padding: 8px 10px; border: 1px solid #c3cbd6; border-rad
 .who { color: #c9d2de; font-size: 13px; }
 table.sign td { height: 90px; }
 @media print { header, footer, .noprint { display: none; } body { background: #fff; } .card { box-shadow: none; } }
+.banner-test { background: #B3261E; color: #fff; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 4px; letter-spacing: .05em; }

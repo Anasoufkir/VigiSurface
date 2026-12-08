@@ -140,3 +140,29 @@ def test_envoi_rapport_manuel(client, settings):
     r = client.post("/admin/scans/20261208-000000-abcdef/envoyer", data={"destinataire": ""})
     assert "Envoi impossible" in r.text
     assert "dg@exemple.fr" in client.get("/admin").text
+
+
+def test_arreter_et_relancer(client, settings):
+    login(client)
+    with session_scope(settings) as s:
+        s.add(Scan(id="20261208-100000-aaaaaa", cible="exemple.fr", mode="passif", statut="en_cours"))
+    page = client.get("/admin").text
+    assert "/admin/scans/20261208-100000-aaaaaa/arreter" in page
+    r = client.post("/admin/scans/20261208-100000-aaaaaa/arreter")
+    assert "annulé" in r.text and "Relancer" in r.text
+    with session_scope(settings) as s:
+        assert s.get(Scan, "20261208-100000-aaaaaa").statut == "annulé"
+    r = client.post("/admin/scans/20261208-100000-aaaaaa/relancer?retour=/admin/clients", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin/clients"
+    with session_scope(settings) as s:
+        assert s.query(Scan).count() == 2
+    r = client.post("/admin/scans/20261208-100000-aaaaaa/relancer?retour=https://evil.example", follow_redirects=False)
+    assert r.headers["location"] == "/admin"
+
+
+def test_mode_test_bandeau(client, monkeypatch):
+    login(client)
+    assert "MODE TEST" not in client.get("/admin").text
+    monkeypatch.setenv("VS_MODE_TEST", "1")
+    page = client.get("/admin").text
+    assert "MODE TEST" in page and "sans autorisation" in page

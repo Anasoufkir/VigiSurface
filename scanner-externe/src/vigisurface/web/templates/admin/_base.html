@@ -7,4 +7,4 @@
 {% block nav_extra %}{% endblock %}
 <a href="/admin/journal">Journal</a>
 {% endblock %}
-{% block header %}<form method="post" action="/admin/deconnexion" class="logout"><button>Déconnexion</button></form>{% endblock %}
+{% block header %}{% if test_mode() %}<span class="banner-test" title="VS_MODE_TEST=1 : scans actifs de l'administration sans autorisation client, journalisés">MODE TEST</span>{% endif %}<form method="post" action="/admin/deconnexion" class="logout"><button>Déconnexion</button></form>{% endblock %}
