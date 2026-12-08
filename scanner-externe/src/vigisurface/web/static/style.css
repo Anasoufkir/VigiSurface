@@ -44,3 +44,18 @@ a { color: var(--orange); }
 .tag.basse { background: #7d8b9c; } .tag.info { background: #c9d2de; color: #13233A; }
 .tag.verif { background: #fff; color: #13233A; border: 1px solid #13233A; } .tag.kev { background: #13233A; }
 td { vertical-align: top; }
+header nav { display: flex; gap: 16px; flex: 1; }
+header nav a { color: #c9d2de; text-decoration: none; font-size: 14px; }
+header nav a:hover { color: #fff; }
+.logo { color: #fff; text-decoration: none; }
+footer { max-width: 1100px; margin: 0 auto 30px; padding: 0 16px; color: #7d8b9c; font-size: 12.5px; display: flex; gap: 16px; flex-wrap: wrap; }
+footer a { color: #7d8b9c; }
+td.actions { display: flex; gap: 12px; flex-wrap: wrap; }
+td.actions form, .inline-form { display: inline; margin: 0; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+label.inline input[type=number] { width: 64px; }
+.grid select, .grid input { width: 100%; }
+.trend { max-width: 640px; margin-bottom: 12px; }
+.job.en-attente { background: #f4f1e6; }
+details summary { cursor: pointer; color: var(--orange); margin: 10px 0; }
+.ok-box { background: #e5f4ea; padding: 10px 12px; border-radius: 5px; }

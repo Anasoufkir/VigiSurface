@@ -1,0 +1,82 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>{{ c.nom }}</h2>
+  <p class="muted">Offre {{ c.offre_effective }}{% if c.partenaire %} via <a href="/admin/clients/{{ c.partenaire_id }}">{{ c.partenaire.nom }}</a>{% endif %}
+    · statut {{ c.statut }} · {% if c.abonne %}<span class="ok">scans mensuels actifs</span>{% else %}<span class="ko">pas de scan mensuel (offre ou statut)</span>{% endif %}
+    · client depuis le {{ c.cree_le|dt("%d/%m/%Y") }}</p>
+  {% block client_actions %}{% endblock %}
+  <details>
+    <summary>Modifier</summary>
+    <form method="post" action="/admin/clients/{{ c.id }}" class="grid">
+      <label>Nom <input name="nom" value="{{ c.nom }}" required></label>
+      <label>E-mail <input type="email" name="email" value="{{ c.email }}" required></label>
+      <label>Offre {% if c.partenaire_id %}<input name="offre" value="final" readonly>{% else %}
+        <select name="offre">{% for o in OFFRES %}<option {% if o == c.offre %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>{% endif %}</label>
+      <label>Niveau (client final ESN) <select name="niveau">{% for n in NIVEAUX %}<option {% if n == c.niveau %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Statut <select name="statut">{% for st in STATUTS %}<option {% if st == c.statut %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></label>
+      <label>Marque du rapport <input name="marque" value="{{ c.marque or '' }}" maxlength="60"></label>
+      <label>Serveurs analysés (offres Complet et Continu) <input type="number" min="0" name="serveurs" value="{{ c.serveurs }}"></label>
+      <label>Notes internes <input name="notes" value="{{ c.notes }}"></label>
+      <button type="submit">Enregistrer</button>
+    </form>
+  </details>
+</section>
+
+{% if c.est_partenaire %}
+<section class="card">
+  <h2>Clients finaux ({{ c.clients_finaux|length }})</h2>
+  <table>
+    <tr><th>Nom</th><th>Niveau</th><th>Statut</th></tr>
+    {% for f in c.clients_finaux %}<tr><td><a href="/admin/clients/{{ f.id }}">{{ f.nom }}</a></td><td>{{ f.niveau }}</td><td>{{ f.statut }}</td></tr>
+    {% else %}<tr><td colspan="3">Aucun client final.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Cibles surveillées</h2>
+  <table>
+    <tr><th>Cible</th><th>Mode</th><th>Planification</th><th>Prochain scan</th><th></th></tr>
+    {% for t in c.cibles %}
+    <tr>
+      <td>{{ t.valeur }}</td><td>{{ t.mode }}</td>
+      <td>{% if t.mensuel %}mensuel, le {{ t.jour }}{% else %}ponctuel{% endif %}</td>
+      <td>{{ t.prochain_scan|dt if t.prochain_scan else "-" }}</td>
+      <td class="actions">
+        <form method="post" action="/admin/cibles/{{ t.id }}/scanner"><button class="link">Scanner maintenant</button></form>
+        <form method="post" action="/admin/cibles/{{ t.id }}/basculer"><button class="link">{{ "Arrêter le mensuel" if t.mensuel else "Activer le mensuel" }}</button></form>
+        <form method="post" action="/admin/cibles/{{ t.id }}/supprimer"><button class="link">Supprimer</button></form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="5">Aucune cible.</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/admin/clients/{{ c.id }}/cibles" class="row">
+    <input name="valeur" placeholder="exemple.fr ou 203.0.113.10" required>
+    <select name="mode"><option value="actif">actif (autorisation requise)</option><option value="passif">passif</option></select>
+    <label class="inline">Jour du mois <input type="number" name="jour" min="1" max="28" value="1"></label>
+    <label class="inline"><input type="checkbox" name="mensuel" value="true" checked> mensuel</label>
+    <button type="submit">Ajouter</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Autorisations du client</h2>
+  <table>
+    <tr><th>Référence</th><th>Domaines</th><th>IP</th><th>Période</th><th>État</th></tr>
+    {% for row, a in auths %}
+    <tr><td>{{ a.reference }}</td><td>{{ a.domaines|join(", ") }}</td><td>{{ a.ips|join(", ") }}</td>
+      <td>{{ a.debut.strftime("%d/%m/%Y") }} → {{ a.fin.strftime("%d/%m/%Y") }}</td>
+      <td>{% if row.revoquee_le %}<span class="ko">révoquée</span>{% elif a.is_valid_on(today) %}<span class="ok">valide</span>{% else %}<span class="ko">{{ a.inactive_reason(today) }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5">Aucune. <a href="/admin/autorisations">Enregistrer une autorisation signée</a>.</td></tr>{% endfor %}
+  </table>
+</section>
+
+{% block client_extra %}{% endblock %}
+
+<section class="card">
+  <h2>Historique</h2>
+  {% if trend %}<div class="trend">{{ trend|safe }}</div>{% endif %}
+  {% include "admin/_scans.html" %}
+</section>
+{% endblock %}

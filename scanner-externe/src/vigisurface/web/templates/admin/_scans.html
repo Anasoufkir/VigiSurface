@@ -1,0 +1,15 @@
+<table>
+  <tr><th>Date</th><th>Cible</th><th>Client</th><th>Mode</th><th>Origine</th><th>État</th><th>Note</th><th>Constats</th><th></th></tr>
+  {% for s in scans %}
+  <tr>
+    <td>{{ s.cree_le|dt }}</td>
+    <td>{% if s.statut == "terminé" %}<a href="/admin/scans/{{ s.id }}">{{ s.cible }}</a>{% else %}{{ s.cible }}{% endif %}</td>
+    <td>{% if s.client %}<a href="/admin/clients/{{ s.client_id }}">{{ s.client.nom }}</a>{% else %}-{% endif %}</td>
+    <td>{{ s.mode }}</td><td>{{ s.origine }}</td>
+    <td>{{ s.statut|replace('_', ' ') }}{% if s.statut in ("refusé", "erreur") %}<br><span class="muted">{{ s.message }}</span>{% endif %}</td>
+    <td>{% if s.note %}<span class="grade g{{ s.note }}">{{ s.note }}</span>{% endif %}</td>
+    <td>{{ s.constats if s.note else "" }}</td>
+    <td>{% if s.statut == "terminé" %}<a href="/admin/scans/{{ s.id }}/rapport.pdf">PDF</a>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="9">Aucun scan.</td></tr>{% endfor %}
+</table>

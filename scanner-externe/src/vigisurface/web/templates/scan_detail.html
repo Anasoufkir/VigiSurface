@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-{% block header %}<a class="back" href="/">← Retour</a>{% endblock %}
+{% extends "admin/_base.html" if admin else "espace/_base.html" %}
 {% block content %}
 <section class="card">
   <div class="hero">
@@ -8,7 +7,8 @@
       <h2>{{ r.target }} · {{ r.score }}/100</h2>
       <p>{{ grade_text }}</p>
       <p class="muted">{{ r.started_at.strftime("%d/%m/%Y %H:%M") }} · {% if r.mode.value == "actif" %}scan actif, autorisation {{ r.authorization_ref }}{% else %}pré-audit passif (sources publiques, sans scan de ports){% endif %}
-      · <a href="/scans/{{ r.scan_id }}/rapport.pdf">PDF</a> · <a href="/scans/{{ r.scan_id }}/resultat.json">JSON</a></p>
+      · <a href="{{ base }}/scans/{{ r.scan_id }}/rapport.pdf">PDF</a> · <a href="{{ base }}/scans/{{ r.scan_id }}/resultat.json">JSON</a></p>
+      {% block detail_actions %}{% endblock %}
     </div>
   </div>
   <div class="counts">

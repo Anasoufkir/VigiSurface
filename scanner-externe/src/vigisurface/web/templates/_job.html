@@ -1,4 +1,0 @@
-<div class="job {{ job.etat|replace(' ', '-')|replace('é', 'e') }}" {% if job.etat == "en cours" %}hx-get="/scans/{{ scan_id }}/etat" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-  <b>{{ job.cible }}</b> · {{ job.etat }} · {{ job.message }}
-  {% if job.etat == "terminé" %}· <a href="/scans/{{ scan_id }}">Voir les failles</a> · <a href="/scans/{{ scan_id }}/rapport.pdf">PDF</a>{% endif %}
-</div>

@@ -1,0 +1,32 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+{% block alerts_top %}{% endblock %}
+<section class="card">
+  <h2>Nouveau scan</h2>
+  <form hx-post="/admin/scans" hx-target="#jobs" hx-swap="afterbegin" class="row">
+    <input name="cible" placeholder="exemple.fr ou 203.0.113.10" required>
+    <select name="mode">
+      <option value="passif">Pré-audit passif</option>
+      <option value="actif">Scan actif (autorisation requise)</option>
+    </select>
+    <select name="client_id">
+      <option value="0">Sans client</option>
+      {% for c in clients %}<option value="{{ c.id }}">{{ c.nom }}</option>{% endfor %}
+    </select>
+    <input name="marque" placeholder="Marque du rapport (sinon celle du client)" title="Nom affiché sur le rapport">
+    <button type="submit">Lancer</button>
+  </form>
+  <p class="muted">Les scans passent par la file d'attente : un seul à la fois, débit nmap limité.</p>
+  <div id="jobs">{% for job in jobs %}{% include "admin/_job.html" %}{% endfor %}</div>
+</section>
+{% block dashboard_extra %}{% endblock %}
+<section class="card">
+  <h2>Derniers scans</h2>
+  {% include "admin/_scans.html" %}
+</section>
+<section class="card">
+  <h2>Journal récent</h2>
+  {% include "admin/_journal.html" %}
+  <p><a href="/admin/journal">Tout le journal</a></p>
+</section>
+{% endblock %}

@@ -8,7 +8,7 @@ from typing import Callable
 
 import httpx
 
-from .authz import AuthorizationError, AuthorizationStore, is_ip, validate_target
+from .authz import AuthorizationError, DbAuthorizationStore, is_ip, validate_target
 from .checks import dns_mail, http_headers, passive, ports, tls
 from .config import Settings
 from .grading import compute_score
@@ -41,6 +41,8 @@ def run_scan(
     dns_client: dns_mail.DnsClient | None = None,
     vulndb: VulnDb | None = None,
     nmap_runner: Callable[..., list] | None = None,
+    auth_store=None,
+    client_id: int | None = None,
 ) -> ScanResult:
     say = progress or (lambda _m: None)
     journal = Journal(settings.journal_file)
@@ -52,7 +54,8 @@ def run_scan(
     auth = None
     if mode == Mode.actif:
         try:
-            auth = AuthorizationStore(settings.authorizations_file).find_for_target(target, date.today())
+            store = auth_store or DbAuthorizationStore(settings, client_id)
+            auth = store.find_for_target(target, date.today())
         except AuthorizationError as exc:
             journal.write("scan_refuse", scan_id=scan_id, cible=target, mode=mode.value,
                           operateur=operator, motif=str(exc), ip_source=settings.source_ip)

@@ -165,3 +165,28 @@ def exposure_map(result: ScanResult, width: int = 680) -> str:
             p.append(f'<text x="{x + 2}" y="{y + 4}" {FONT} font-size="9" fill="{MUTED}">+{len(services) - 7}</text>')
     p.append("</svg>")
     return "".join(p)
+
+
+def trend(points: list[tuple[str, int, str]], width: int = 560, height: int = 150) -> str:
+    """Évolution du score : points = [(date jj/mm/aa, score, note)], du plus ancien au plus récent."""
+    if not points:
+        return ""
+    left, right, top, bottom = 34, 12, 12, 26
+    w, h = width - left - right, height - top - bottom
+    n = len(points)
+    xs = [left + (w * i / (n - 1) if n > 1 else w / 2) for i in range(n)]
+    ys = [top + h * (1 - score / 100) for _, score, _ in points]
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" {FONT} font-size="10">']
+    for v in (0, 50, 100):
+        y = top + h * (1 - v / 100)
+        out.append(f'<line x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID}"/>'
+                   f'<text x="{left - 6}" y="{y + 3:.1f}" text-anchor="end" fill="{MUTED}">{v}</text>')
+    if n > 1:
+        path = " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys))
+        out.append(f'<polyline points="{path}" fill="none" stroke="{NAVY}" stroke-width="2"/>')
+    for (label, score, grade), x, y in zip(points, xs, ys):
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{level_color(score)}"/>'
+                   f'<text x="{x:.1f}" y="{y - 8:.1f}" text-anchor="middle" fill="{NAVY}" font-weight="bold">{escape(grade)}</text>'
+                   f'<text x="{x:.1f}" y="{height - 8}" text-anchor="middle" fill="{MUTED}">{escape(label)}</text>')
+    out.append("</svg>")
+    return "".join(out)

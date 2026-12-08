@@ -1,0 +1,35 @@
+<h2>Autorisations</h2>
+{% if erreur_aut %}<p class="err">{{ erreur_aut }}</p>{% endif %}
+<table>
+  <tr><th>Référence</th><th>Client</th><th>Domaines</th><th>IP</th><th>Période</th><th>État</th><th></th></tr>
+  {% for row, a in auths %}
+  <tr>
+    <td>{{ a.reference }}</td>
+    <td>{% if row.client_id %}<a href="/admin/clients/{{ row.client_id }}">{{ a.client }}</a>{% else %}{{ a.client }}{% endif %}</td>
+    <td>{{ a.domaines|join(", ") }}</td><td>{{ a.ips|join(", ") }}</td>
+    <td>du {{ a.debut.strftime("%d/%m/%Y") }} au {{ a.fin.strftime("%d/%m/%Y") }}</td>
+    <td>{% if row.revoquee_le %}<span class="ko">révoquée le {{ row.revoquee_le|dt("%d/%m/%Y") }}</span>
+      {% elif a.is_valid_on(today) %}<span class="ok">valide</span>{% if not a.ips %} <span class="ko">(aucune IP)</span>{% endif %}
+      {% else %}<span class="ko">inactive : {{ a.inactive_reason(today) }}</span>{% endif %}</td>
+    <td>{% if not row.revoquee_le %}<button class="link" hx-post="/admin/autorisations/{{ a.reference }}/supprimer" hx-target="#auths" hx-confirm="Révoquer {{ a.reference }} ?">Révoquer</button>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="7">Aucune autorisation. Le scan actif est bloqué.</td></tr>{% endfor %}
+</table>
+<details>
+  <summary>Ajouter une cible autorisée (après réception du document signé)</summary>
+  <form hx-post="/admin/autorisations" hx-target="#auths" class="grid">
+    <label>Référence <input name="reference" placeholder="AUT-2026-001" required></label>
+    <label>Client
+      <select name="client_id">
+        <option value="0">Autre (saisir le nom)</option>
+        {% for c in clients %}<option value="{{ c.id }}" {% if preselect and preselect == c.id %}selected{% endif %}>{{ c.nom }}</option>{% endfor %}
+      </select></label>
+    <label>Nom du client (si absent de la liste) <input name="client"></label>
+    <label>Document signé (chemin ou nom du PDF) <input name="document" placeholder="AUT-2026-001.pdf"></label>
+    <label>Domaines <input name="domaines" placeholder="exemple.fr www.exemple.fr"></label>
+    <label>IP ou plages (obligatoire pour scanner les ports) <input name="ips" placeholder="203.0.113.10 203.0.113.0/29" required></label>
+    <label>Début <input type="date" name="debut" value="{{ today.isoformat() }}" required></label>
+    <label>Fin <input type="date" name="fin" required></label>
+    <button type="submit">Enregistrer (document signé reçu)</button>
+  </form>
+</details>

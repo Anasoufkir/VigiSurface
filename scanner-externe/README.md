@@ -1,8 +1,20 @@
-# VigiSurface – scanner d'exposition (étape 1)
+# VigiSurface – plateforme
 
-Version V01 – 07/12/2026 – Anas OUFKIR
+Version V02 – 08/12/2026 – Anas OUFKIR
 
-Scan externe non intrusif, note de A à F et rapport PDF de 2 pages pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
+Scan externe non intrusif, note de A à F et rapport PDF pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
+
+## Architecture (Docker Compose)
+
+| Service | Rôle |
+| --- | --- |
+| web | interface HTTPS 4443 (administration `/admin`), migrations Alembic au démarrage |
+| worker | exécute les scans de la file Redis, un à la fois (VPS partagé, débit nmap limité) |
+| planificateur | crée les scans mensuels dans la fenêtre `VS_FENETRE_SCAN` (01:00-06:00 par défaut, hors montage vidéo), purge RGPD quotidienne |
+| db | PostgreSQL 16 (clients, cibles, autorisations, historique des scans) |
+| redis | file d'attente des scans (RQ) |
+
+Le journal légal reste un fichier ajout seul : `data/journal.jsonl`. Une autorisation révoquée est conservée en base (date de révocation), jamais effacée.
 
 ## Ce que fait l'outil
 
@@ -24,6 +36,7 @@ sudo chown -R $USER:$USER /opt/vigisurface
 cd /opt/vigisurface/scanner-externe
 cp .env.example .env
 sed -i "s/^VS_WEB_TOKEN=.*/VS_WEB_TOKEN=$(openssl rand -hex 24)/" .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
 sed -i "s/^VS_SOURCE_IP=.*/VS_SOURCE_IP=$(curl -4 -s ifconfig.me)/" .env
 mkdir -p data && sudo chown 10001:10001 data
 docker compose up -d --build
@@ -31,7 +44,17 @@ docker compose logs -f
 grep VS_WEB_TOKEN .env
 ```
 
-Interface : `https://<IP-du-VPS>:4443` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+Interface : `https://<IP-du-VPS>:4443/admin` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+
+Mise à jour depuis l'étape 1 (le conteneur `vigisurface` devient `vigisurface-web`, les autorisations YAML sont importées en base au premier démarrage) :
+
+```bash
+cd /opt/vigisurface && git pull
+cd scanner-externe
+grep -q '^POSTGRES_PASSWORD=' .env || echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+docker compose up -d --build --remove-orphans
+docker compose logs -f web
+```
 
 ## Sécurité du port 4443
 
@@ -64,17 +87,24 @@ Certificat Let's Encrypt existant (Caddy, certbot) : copier `cert.pem` et `key.p
 ## Utilisation en ligne de commande
 
 ```bash
-docker compose exec vigisurface vigisurface autorisation ajouter --reference AUT-2026-001 --client "Exemple SARL" -d exemple.fr -d www.exemple.fr -i 203.0.113.10 --debut 2026-12-10 --fin 2027-12-09 --signee --document autorisations/AUT-2026-001.pdf
-docker compose exec vigisurface vigisurface autorisation lister
-docker compose exec vigisurface vigisurface scan exemple.fr --mode passif
-docker compose exec vigisurface vigisurface scan exemple.fr --mode actif
-docker compose exec vigisurface vigisurface scan exemple.fr --mode actif --marque "ESN Partenaire"
-docker compose exec vigisurface vigisurface rapport <scan_id>
-docker compose exec vigisurface vigisurface journal -n 50
-docker compose exec vigisurface vigisurface autorisation supprimer AUT-2026-001
+docker compose exec web vigisurface client ajouter --nom "Exemple SARL" --email dirigeant@exemple.fr --offre essentiel
+docker compose exec web vigisurface client lister
+docker compose exec web vigisurface autorisation ajouter --reference AUT-2026-001 --client "Exemple SARL" --client-id 1 -d exemple.fr -d www.exemple.fr -i 203.0.113.10 --debut 2026-12-10 --fin 2027-12-09 --signee --document autorisations/AUT-2026-001.pdf
+docker compose exec web vigisurface cible ajouter --client-id 1 --valeur exemple.fr --mode actif --jour 5
+docker compose exec web vigisurface autorisation lister
+docker compose exec web vigisurface scan exemple.fr --mode passif
+docker compose exec web vigisurface scan exemple.fr --mode actif
+docker compose exec web vigisurface scan exemple.fr --mode actif --marque "ESN Partenaire"
+docker compose exec web vigisurface scan exemple.fr --mode actif --client-id 1
+docker compose exec web vigisurface rapport <scan_id>
+docker compose exec planificateur vigisurface planificateur --une-fois
+docker compose exec web vigisurface journal -n 50
+docker compose exec web vigisurface autorisation supprimer AUT-2026-001
 ```
 
-Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe technique, `--sans-annexe` pour la retirer) et `resultat.json`.
+Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe technique) et `resultat.json`, copie du résultat en base (historique, évolution de la note).
+
+Le scan mensuel d'une cible n'est créé que si le client a une offre payante active (Essentiel, Complet, Continu, ou client final d'un partenaire actif). Le scan actif reste refusé sans autorisation signée et valide du client.
 
 ## Réglages (.env)
 
@@ -88,6 +118,12 @@ Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe tech
 | VS_OFFLINE | 1 = aucune base externe (tests) |
 | VS_BIND | 0.0.0.0 ou 127.0.0.1 |
 | VS_PORT | port publié sur l'hôte (4443, ou 8443 derrière nginx) |
+| POSTGRES_PASSWORD | mot de passe PostgreSQL |
+| VS_BASE_URL | adresse publique (liens dans les e-mails) |
+| VS_FENETRE_SCAN | plage horaire des scans planifiés, heure locale (01:00-06:00) |
+| VS_FUSEAU | fuseau horaire (Europe/Paris) |
+| VS_RETENTION_MOIS | conservation des scans (24 mois, RGPD) |
+| VS_ADMIN_IPS | IP ou plages autorisées sur `/admin` (vide = toutes, jeton requis) |
 
 Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 
@@ -101,7 +137,11 @@ Seuls les constats certains comptent. Pénalités : critique 40, élevée 20, mo
 uv venv -p 3.12 .venv && . .venv/bin/activate
 uv pip install -e ".[dev]"
 pytest -q
+VS_TEST_DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/vs_test" pytest -q
+alembic revision --autogenerate -m "description"
 ```
+
+Sans `VS_DATABASE_URL`, la base est un fichier SQLite dans `data/` (développement uniquement).
 
 ## Limites connues
 
@@ -109,4 +149,3 @@ pytest -q
 - Correspondance des failles par CPE nmap : faux positifs possibles, d'où le statut « À vérifier » pour les versions de distribution.
 - OSV n'est pas utilisé pour le scan externe ; il servira à l'analyse interne (offre Complet), où les versions de paquets sont exactes.
 - DKIM : seuls les sélecteurs courants sont testés.
-- Pas de base de données ni de planification (étapes 2 et suivantes).
