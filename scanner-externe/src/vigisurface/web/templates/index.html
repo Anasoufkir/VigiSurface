@@ -21,7 +21,7 @@
     <tr><th>Date</th><th>Cible</th><th>Mode</th><th>Note</th><th>Constats</th><th>Autorisation</th><th></th></tr>
     {% for s in scans %}
     <tr>
-      <td>{{ s.started_at.strftime("%d/%m/%Y %H:%M") }}</td><td>{{ s.target }}</td><td>{{ s.mode.value }}</td>
+      <td>{{ s.started_at.strftime("%d/%m/%Y %H:%M") }}</td><td><a href="/scans/{{ s.scan_id }}">{{ s.target }}</a></td><td>{{ s.mode.value }}</td>
       <td><span class="grade g{{ s.grade }}">{{ s.grade }}</span></td><td>{{ s.findings|length }}</td>
       <td>{{ s.authorization_ref or "-" }}</td>
       <td><a href="/scans/{{ s.scan_id }}/rapport.pdf">PDF</a> · <a href="/scans/{{ s.scan_id }}/resultat.json">JSON</a></td>

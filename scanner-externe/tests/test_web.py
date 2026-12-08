@@ -64,3 +64,21 @@ def test_ajout_autorisation_et_scan_refuse(client, settings):
 def test_chemin_invalide(client):
     login(client)
     assert client.get("/scans/..%2f..%2fetc/rapport.pdf").status_code == 404
+
+
+def test_page_detail(client, settings):
+    from datetime import datetime, timezone
+    from vigisurface.models import Finding, Mode, ScanResult, Service, Severity, Status
+    r = ScanResult(scan_id="20261208-000000-abcdef", target="exemple.fr", mode=Mode.passif,
+                   started_at=datetime.now(timezone.utc), grade="C", score=62,
+                   services=[Service(ip="203.0.113.10", port=22, product="OpenSSH", version="8.9p1")],
+                   findings=[Finding(category="Failles", severity=Severity.critique, title="OpenSSH : 2 failles",
+                                     status=Status.a_verifier, cves=["CVE-2024-6387"], kev=True, epss=0.4)])
+    d = settings.scans_dir / r.scan_id
+    d.mkdir(parents=True)
+    (d / "resultat.json").write_text(r.model_dump_json())
+    login(client)
+    assert 'href="/scans/20261208-000000-abcdef"' in client.get("/").text
+    page = client.get(f"/scans/{r.scan_id}").text
+    assert "CVE-2024-6387" in page and "Exploitée (KEV)" in page and "OpenSSH 8.9p1" in page
+    assert client.get("/scans/inexistant").status_code == 404

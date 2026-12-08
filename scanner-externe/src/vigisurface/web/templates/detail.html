@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block header %}<a class="back" href="/">← Retour</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="hero">
+    <span class="grade big g{{ r.grade }}">{{ r.grade }}</span>
+    <div>
+      <h2>{{ r.target }} · {{ r.score }}/100</h2>
+      <p>{{ grade_text }}</p>
+      <p class="muted">{{ r.started_at.strftime("%d/%m/%Y %H:%M") }} · {% if r.mode.value == "actif" %}scan actif, autorisation {{ r.authorization_ref }}{% else %}pré-audit passif (sources publiques, sans scan de ports){% endif %}
+      · <a href="/scans/{{ r.scan_id }}/rapport.pdf">PDF</a> · <a href="/scans/{{ r.scan_id }}/resultat.json">JSON</a></p>
+    </div>
+  </div>
+  <div class="counts">
+    {% for k in ["critique", "haute", "moyenne", "basse", "info"] %}<span class="tag {{ k }}">{{ counts[k] }} {{ k }}</span>{% endfor %}
+    <span class="tag info">{{ services|length }} port(s) ouvert(s)</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Constats et failles ({{ findings|length }})</h2>
+  <table>
+    <tr><th>Gravité</th><th>Domaine</th><th>Constat</th><th>Que faire</th><th>Élément</th></tr>
+    {% for f in findings %}
+    <tr>
+      <td><span class="tag {{ f.severity.value }}">{{ SEV_LABEL[f.severity] }}</span>
+        {% if f.status.value == "À vérifier" %}<br><span class="tag verif">À vérifier</span>{% elif f.status.value == "Vulnérable" %}<br><span class="tag critique">Vulnérable</span>{% endif %}
+        {% if f.kev %}<br><span class="tag kev">Exploitée (KEV)</span>{% endif %}</td>
+      <td>{{ f.category }}</td>
+      <td><b>{{ f.title }}</b>{% if f.detail %}<br><span class="muted">{{ f.detail }}</span>{% endif %}
+        {% if f.cves %}<br>{% for c in f.cves %}<a href="https://nvd.nist.gov/vuln/detail/{{ c }}" target="_blank" rel="noopener noreferrer">{{ c }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        {% if f.epss %}<br><span class="muted">EPSS max {{ "%.1f"|format(f.epss * 100) }} %</span>{% endif %}{% endif %}</td>
+      <td>{{ f.recommendation }}</td>
+      <td class="muted">{{ f.asset }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5">Aucun constat.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Services exposés</h2>
+  <table>
+    <tr><th>IP</th><th>Port</th><th>Service</th><th>Logiciel et version</th><th>Source</th></tr>
+    {% for s in services %}
+    <tr><td>{{ s.ip }}</td><td>{{ s.port }}/{{ s.protocol }}</td><td>{{ s.name }}</td>
+      <td>{{ s.product }} {{ s.version }} {{ s.extrainfo }}</td><td>{{ s.source }}</td></tr>
+    {% else %}<tr><td colspan="5">{% if r.mode.value == "passif" %}Aucun port connu des bases publiques. Le scan actif donne la liste réelle.{% else %}Aucun port ouvert détecté.{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% if r.subdomains %}<h2>Sous-domaines publics ({{ r.subdomains|length }})</h2><p class="muted">{{ r.subdomains|join(", ") }}</p>{% endif %}
+  {% if r.errors %}<h2>Remarques</h2><ul>{% for e in r.errors %}<li class="muted">{{ e }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endblock %}

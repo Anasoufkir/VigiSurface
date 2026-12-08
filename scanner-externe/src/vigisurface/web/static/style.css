@@ -33,3 +33,14 @@ table.small td { font-size: 12.5px; padding: 4px 7px; }
 .gA { background: #2E9E5B; } .gB { background: #7DB343; } .gC { background: #E8B53B; }
 .gD { background: #E8743B; } .gE { background: #D9542B; } .gF { background: #B3261E; }
 a { color: var(--orange); }
+.back { color: #fff; text-decoration: none; }
+.hero { display: flex; gap: 18px; align-items: center; }
+.hero p { margin: 4px 0; }
+.grade.big { width: 72px; height: 72px; line-height: 72px; font-size: 40px; border-radius: 50%; flex: none; }
+.muted { color: #5b6878; font-size: 13px; }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 7px; border-radius: 4px; color: #fff; font-weight: 600; margin: 1px 0; }
+.tag.critique { background: #B3261E; } .tag.haute { background: #E8743B; } .tag.moyenne { background: #E8B53B; color: #13233A; }
+.tag.basse { background: #7d8b9c; } .tag.info { background: #c9d2de; color: #13233A; }
+.tag.verif { background: #fff; color: #13233A; border: 1px solid #13233A; } .tag.kev { background: #13233A; }
+td { vertical-align: top; }

@@ -208,6 +208,18 @@ def _scan_file(scan_id: str, name: str) -> Path:
     return path
 
 
+@app.get("/scans/{scan_id}", response_class=HTMLResponse)
+def scan_detail(request: Request, scan_id: str):
+    require_auth(request)
+    result = ScanResult.model_validate_json(_scan_file(scan_id, "resultat.json").read_text(encoding="utf-8"))
+    from ..report import GRADE_TEXT, SEV_LABEL
+    return templates.TemplateResponse(request, "detail.html", {
+        "r": result, "findings": result.sorted_findings(), "counts": result.counts(),
+        "grade_text": GRADE_TEXT[result.grade], "SEV_LABEL": SEV_LABEL,
+        "services": sorted(result.services, key=lambda s: (s.ip, s.port)),
+    })
+
+
 @app.get("/scans/{scan_id}/rapport.pdf")
 def download_pdf(request: Request, scan_id: str):
     require_auth(request)
