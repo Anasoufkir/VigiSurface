@@ -47,12 +47,6 @@ groups:
         labels: {severite: avertissement}
         annotations: {resume: "{{ $value }} e-mail(s) en erreur sur 24 h (SMTP)"}
 
-      - alert: SauvegardeAncienne
-        expr: time() - vigisurface_sauvegarde_derniere_timestamp_seconds > 36 * 3600
-        for: 30m
-        labels: {severite: critique}
-        annotations: {resume: "Aucune sauvegarde PostgreSQL depuis plus de 36 h"}
-
       - alert: AutorisationsAExpirer
         expr: vigisurface_autorisations_expirant_30j > 0
         for: 1h

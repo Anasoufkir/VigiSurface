@@ -7,11 +7,7 @@ from vigisurface.db.models import Cible, Client, Scan
 from vigisurface.metrics import render
 
 
-def test_metriques(settings, monkeypatch, tmp_path):
-    backups = tmp_path / "sauvegardes"
-    backups.mkdir()
-    (backups / "vigisurface-20261208-0600.dump").write_bytes(b"x")
-    monkeypatch.setenv("VS_SAUVEGARDES_DIR", str(backups))
+def test_metriques(settings):
     with session_scope(settings) as s:
         c = Client(nom="X", email="x@x.fr", offre="essentiel")
         s.add(c)
@@ -26,7 +22,7 @@ def test_metriques(settings, monkeypatch, tmp_path):
     assert "vigisurface_cibles_en_retard 1.0" in text
     assert 'vigisurface_clients{offre="essentiel",statut="actif"} 1.0' in text
     assert "vigisurface_file_attente -1.0" in text
-    assert "vigisurface_sauvegarde_derniere_timestamp_seconds 0.0" not in text
+    assert "sauvegarde" not in text
 
 
 def test_acces_metriques(settings, monkeypatch):
