@@ -48,7 +48,7 @@ def test_ajout_autorisation_et_scan_refuse(client, settings):
     r = client.post("/autorisations", data={"reference": "AUT-2026-009", "client": "Test",
                                             "domaines": "exemple.fr", "ips": "203.0.113.10",
                                             "debut": "2026-01-01", "fin": "2026-01-31"})
-    assert "AUT-2026-009" in r.text and "inactive" in r.text
+    assert "AUT-2026-009" in r.text and "expirée" in r.text and "non signée" not in r.text
     r = client.post("/scans", data={"cible": "exemple.fr", "mode": "actif"})
     assert r.status_code == 200
     import time

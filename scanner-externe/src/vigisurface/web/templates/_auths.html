@@ -12,7 +12,7 @@
   {% else %}<tr><td colspan="7">Aucune autorisation. Le scan actif est bloqué.</td></tr>{% endfor %}
 </table>
 <details>
-  <summary>Ajouter une autorisation signée</summary>
+  <summary>Ajouter une cible autorisée (après réception du document signé)</summary>
   <form hx-post="/autorisations" hx-target="#auths" class="grid">
     <label>Référence <input name="reference" placeholder="AUT-2026-001" required></label>
     <label>Client <input name="client" required></label>
@@ -20,7 +20,6 @@
     <label>IP ou plages (obligatoire pour scanner les ports) <input name="ips" placeholder="203.0.113.10 203.0.113.0/29" required></label>
     <label>Début (format AAAA-MM-JJ, ex. 2026-12-08) <input type="date" name="debut" value="{{ today.isoformat() }}" required></label>
     <label>Fin <input type="date" name="fin" required></label>
-    <label class="check"><input type="checkbox" name="signee" value="oui"> Autorisation signée et archivée</label>
-    <button type="submit">Enregistrer</button>
+    <button type="submit">Enregistrer (document signé reçu)</button>
   </form>
 </details>

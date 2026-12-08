@@ -244,7 +244,7 @@ def download_json(request: Request, scan_id: str):
 @app.post("/autorisations", response_class=HTMLResponse)
 def add_authorization(request: Request, reference: str = Form(...), client: str = Form(...),
                       domaines: str = Form(""), ips: str = Form(""), debut: str = Form(...),
-                      fin: str = Form(...), signee: str = Form("")):
+                      fin: str = Form(...)):
     require_auth(request)
     settings = get_settings()
     erreur = None
@@ -253,7 +253,7 @@ def add_authorization(request: Request, reference: str = Form(...), client: str 
             reference=reference, client=client,
             domaines=[d for d in domaines.replace(",", " ").split() if d],
             ips=[i for i in ips.replace(",", " ").split() if i],
-            debut=date.fromisoformat(debut), fin=date.fromisoformat(fin), signee=signee == "oui")
+            debut=date.fromisoformat(debut), fin=date.fromisoformat(fin), signee=True)
         AuthorizationStore(settings.authorizations_file).add(auth)
         Journal(settings.journal_file).write("autorisation_ajoutee", reference=auth.reference,
                                              client=auth.client, domaines=auth.domaines, ips=auth.ips,
