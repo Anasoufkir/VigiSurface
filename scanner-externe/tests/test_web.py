@@ -130,3 +130,13 @@ def test_client_cible_historique(client, settings):
     assert "exemple.fr" in page and "mensuel, le 5" in page and "<svg" in page
     with session_scope(settings) as s:
         assert s.get(Client, cid).email == "dirigeant@exemple.fr"
+
+
+def test_envoi_rapport_manuel(client, settings):
+    store_scan(settings, sample_result())
+    login(client)
+    r = client.post("/admin/scans/20261208-000000-abcdef/envoyer", data={"destinataire": "dg@exemple.fr"})
+    assert "Rapport envoyé" in r.text
+    r = client.post("/admin/scans/20261208-000000-abcdef/envoyer", data={"destinataire": ""})
+    assert "Envoi impossible" in r.text
+    assert "dg@exemple.fr" in client.get("/admin").text

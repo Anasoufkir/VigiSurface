@@ -1,0 +1,7 @@
+<table class="small">
+  <tr><th>Date</th><th>Gravité</th><th>Alerte</th><th>Scan</th><th>Envoyée</th></tr>
+  {% for a in alertes %}
+  <tr><td>{{ a.cree_le|dt }}</td><td>{% if a.gravite in SEV_KEYS %}<span class="tag {{ a.gravite }}">{{ a.gravite }}</span>{% else %}{{ a.gravite }}{% endif %}</td>
+    <td>{{ a.titre }}</td><td><a href="/admin/scans/{{ a.scan_id }}">{{ a.scan.cible }}</a></td><td>{{ a.envoyee_le|dt if a.envoyee_le else "non" }}</td></tr>
+  {% else %}<tr><td colspan="5">Aucune alerte.</td></tr>{% endfor %}
+</table>

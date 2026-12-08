@@ -14,7 +14,7 @@ from ..report import SEV_LABEL
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
-templates.env.globals.update(SEV_LABEL=SEV_LABEL)
+templates.env.globals.update(SEV_LABEL=SEV_LABEL, SEV_KEYS=("critique", "haute", "moyenne", "basse", "info"))
 templates.env.filters["dt"] = lambda d, fmt="%d/%m/%Y %H:%M": d.strftime(fmt) if d else "-"
 
 

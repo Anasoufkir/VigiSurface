@@ -86,8 +86,19 @@ def execute_scan(scan_id: str) -> str:
 
 
 def after_scan(settings: Settings, scan_id: str) -> None:
-    """Traitements après un scan réussi (alertes, envoi du rapport)."""
+    """Alertes critiques et envoi du rapport (scan planifié). Une erreur d'envoi ne fait pas échouer le scan."""
+    from .alertes import process_scan
+
+    try:
+        process_scan(settings, scan_id)
+    except Exception as exc:  # noqa: BLE001
+        Journal(settings.journal_file).write("alerte_erreur", scan_id=scan_id, erreur=str(exc)[:300])
 
 
 def after_refusal(settings: Settings, scan_id: str, motif: str) -> None:
-    """Traitements après un refus (prévenir l'administrateur)."""
+    from .alertes import scan_refused
+
+    try:
+        scan_refused(settings, scan_id, motif)
+    except Exception as exc:  # noqa: BLE001
+        Journal(settings.journal_file).write("alerte_erreur", scan_id=scan_id, erreur=str(exc)[:300])

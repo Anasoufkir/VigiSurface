@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from ..authz import Authorization, DbAuthorizationStore, validate_target
 from ..config import get_settings
 from ..db import session_scope
-from ..db.models import Autorisation, Cible, Client, Scan
+from ..db.models import Alerte, Autorisation, Cible, Client, Envoi, Scan
 from ..journal import Journal
 from ..models import Mode
 from ..planning import activate_schedule, new_scan_row
@@ -119,7 +119,10 @@ def dashboard(request: Request):
 
 
 def _extra_dashboard(s) -> dict:
-    return {}
+    return {
+        "alertes": s.scalars(select(Alerte).order_by(Alerte.cree_le.desc()).limit(15)).all(),
+        "envois": s.scalars(select(Envoi).order_by(Envoi.cree_le.desc()).limit(15)).all(),
+    }
 
 
 @router.post("/scans", response_class=HTMLResponse)
@@ -171,6 +174,19 @@ def scan_pdf(row: Scan) -> FileResponse:
     if not path.exists():
         write_pdf(result, path, row.marque)
     return FileResponse(path, media_type="application/pdf", filename=f"vigisurface-{row.id}.pdf")
+
+
+@router.post("/scans/{scan_id}/envoyer", response_class=HTMLResponse)
+def send_report(request: Request, scan_id: str, destinataire: str = Form("")):
+    require_admin(request)
+    from ..alertes import send_report_mail
+
+    to = destinataire.strip() or None
+    if to and "@" not in to:
+        raise HTTPException(400, "adresse invalide")
+    ok = send_report_mail(get_settings(), safe_id(scan_id), to)
+    msg = "Rapport envoyé." if ok else "Envoi impossible (aucun destinataire ou erreur SMTP, voir le journal)."
+    return HTMLResponse(f'<span class="{"ok" if ok else "err"}">{msg}</span>')
 
 
 @router.get("/scans/{scan_id}/rapport.pdf")
@@ -257,7 +273,12 @@ def client_detail(request: Request, client_id: int):
 
 
 def _extra_client(s, c) -> dict:
-    return {}
+    return {
+        "alertes": s.scalars(select(Alerte).where(Alerte.client_id == c.id).order_by(Alerte.cree_le.desc())
+                             .limit(30)).all(),
+        "envois": s.scalars(select(Envoi).where(Envoi.client_id == c.id).order_by(Envoi.cree_le.desc())
+                            .limit(30)).all(),
+    }
 
 
 @router.post("/clients/{client_id}")
@@ -275,6 +296,15 @@ def update_client(request: Request, client_id: int, nom: str = Form(...), email:
         c.marque, c.serveurs, c.notes = marque.strip()[:60] or None, max(0, serveurs), notes[:4000]
         _journal().write("client_modifie", client=c.id, offre=c.offre, statut=c.statut, ip=client_ip(request))
         after_client_change(s, c)
+    return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/alertes")
+def toggle_alerts(request: Request, client_id: int):
+    require_admin(request)
+    with session_scope() as s:
+        c = _load_client(s, client_id)
+        c.alertes = not c.alertes
     return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
 
 

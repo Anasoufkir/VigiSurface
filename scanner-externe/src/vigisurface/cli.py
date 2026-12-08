@@ -233,9 +233,11 @@ def planificateur(
 
 
 def daily(settings, now) -> None:
+    from .alertes import authorization_reminders
     from .planning import purge
 
     purge(settings, now)
+    authorization_reminders(settings, now.date())
 
 
 @app.command()

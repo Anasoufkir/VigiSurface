@@ -1,0 +1,7 @@
+<table class="small">
+  <tr><th>Date</th><th>Type</th><th>Destinataire</th><th>Sujet</th><th>Statut</th></tr>
+  {% for e in envois %}
+  <tr><td>{{ e.cree_le|dt }}</td><td>{{ e.type }}</td><td>{{ e.destinataire }}</td><td>{{ e.sujet }}</td>
+    <td>{% if e.statut == "erreur" %}<span class="ko" title="{{ e.erreur }}">erreur</span>{% elif e.statut == "fichier" %}<span title="SMTP non configuré : data/boite-envoi">fichier</span>{% else %}<span class="ok">{{ e.statut }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5">Aucun envoi.</td></tr>{% endfor %}
+</table>

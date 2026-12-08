@@ -1,0 +1,8 @@
+{% extends "_layout.html" %}
+{% block body %}
+<p>Bonjour,</p>
+<p style="color:#B3261E"><b>Nouveau point critique détecté sur {{ r.target }}</b> lors du scan du {{ r.started_at.strftime("%d/%m/%Y %H:%M") }} (note {{ r.grade }}).</p>
+<ul>{% for a in alerts %}<li><b>{{ a.titre }}</b>{% if a.detail %}<br><span style="color:#6B7685">{{ a.detail }}</span>{% endif %}</li>{% endfor %}</ul>
+<p>À traiter en priorité. Le détail et la recommandation figurent dans le rapport.</p>
+{% if espace_url %}<p><a href="{{ espace_url }}" style="color:#E8743B">Consulter l'historique et les rapports</a></p>{% endif %}
+{% endblock %}

@@ -72,7 +72,14 @@
   </table>
 </section>
 
-{% block client_extra %}{% endblock %}
+<section class="card">
+  <h2>Alertes</h2>
+  <form method="post" action="/admin/clients/{{ c.id }}/alertes"><p class="muted">Alertes critiques par e-mail : {{ "activées" if c.alertes else "désactivées" }}
+    (offres Essentiel, Complet, Continu ; destinataire {{ c.partenaire.email if c.partenaire else c.email }}) <button class="link">{{ "Désactiver" if c.alertes else "Activer" }}</button></p></form>
+  {% include "admin/_alertes.html" %}
+  <h2>Envois</h2>
+  {% include "admin/_envois.html" %}
+</section>
 
 <section class="card">
   <h2>Historique</h2>

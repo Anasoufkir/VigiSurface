@@ -27,6 +27,7 @@ class Client(Base):
     serveurs: Mapped[int] = mapped_column(Integer, default=0)
     statut: Mapped[str] = mapped_column(String(20), default="actif")
     notes: Mapped[str] = mapped_column(Text, default="")
+    alertes: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     partenaire: Mapped["Client | None"] = relationship(remote_side="Client.id", back_populates="clients_finaux")
@@ -72,6 +73,7 @@ class Autorisation(Base):
     document: Mapped[str] = mapped_column(String(300), default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     revoquee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rappel_envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     client_obj: Mapped[Client | None] = relationship(back_populates="autorisations")
 
@@ -123,3 +125,33 @@ class Scan(Base):
         from ..models import ScanResult
 
         return ScanResult.model_validate(self.resultat) if self.resultat else None
+
+
+class Alerte(Base):
+    __tablename__ = "alertes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    gravite: Mapped[str] = mapped_column(String(20))
+    titre: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    cle: Mapped[str] = mapped_column(String(400))
+    envoyee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    scan: Mapped[Scan] = relationship()
+
+
+class Envoi(Base):
+    __tablename__ = "envois"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    type: Mapped[str] = mapped_column(String(20))
+    destinataire: Mapped[str] = mapped_column(String(254))
+    sujet: Mapped[str] = mapped_column(String(300))
+    statut: Mapped[str] = mapped_column(String(20))
+    erreur: Mapped[str] = mapped_column(String(400), default="")
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    scan_id: Mapped[str | None] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), index=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

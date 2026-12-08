@@ -19,7 +19,14 @@
   <p class="muted">Les scans passent par la file d'attente : un seul à la fois, débit nmap limité.</p>
   <div id="jobs">{% for job in jobs %}{% include "admin/_job.html" %}{% endfor %}</div>
 </section>
-{% block dashboard_extra %}{% endblock %}
+<section class="card">
+  <h2>Alertes récentes</h2>
+  {% include "admin/_alertes.html" %}
+</section>
+<section class="card">
+  <h2>Derniers envois</h2>
+  {% include "admin/_envois.html" %}
+</section>
 <section class="card">
   <h2>Derniers scans</h2>
   {% include "admin/_scans.html" %}

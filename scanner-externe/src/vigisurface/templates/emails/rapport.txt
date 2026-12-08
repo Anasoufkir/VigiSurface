@@ -1,0 +1,18 @@
+Bonjour,
+
+Voici le rapport d'exposition Internet de {{ r.target }} du {{ r.started_at.strftime("%d/%m/%Y") }}.
+
+Note {{ r.grade }} ({{ r.score }}/100)
+{{ grade_text }}
+
+{% if priorities %}Priorités :
+{% for f in priorities %}{{ loop.index }}. {{ f.title }} ({{ SEV_LABEL[f.severity] }}){% if f.recommendation %} : {{ f.recommendation }}{% endif %}
+{% endfor %}{% else %}Aucune action prioritaire ce mois-ci.{% endif %}
+
+Le rapport complet est en pièce jointe (PDF).
+{% if espace_url %}
+Historique et rapports : {{ espace_url }}
+{% endif %}
+Une question ? Répondez simplement à ce message.
+
+{{ brand }}
