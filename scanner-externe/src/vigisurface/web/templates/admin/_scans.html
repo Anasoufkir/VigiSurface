@@ -9,7 +9,9 @@
     <td>{{ s.statut|replace('_', ' ') }}{% if s.statut in ("refusé", "erreur") %}<br><span class="muted">{{ s.message }}</span>{% endif %}</td>
     <td>{% if s.note %}<span class="grade g{{ s.note }}">{{ s.note }}</span>{% endif %}</td>
     <td>{{ s.constats if s.note else "" }}</td>
-    <td>{% if s.statut == "terminé" %}<a href="/admin/scans/{{ s.id }}/rapport.pdf">PDF</a>{% endif %}</td>
+    <td class="actions">{% if s.statut == "terminé" %}<a href="/admin/scans/{{ s.id }}/rapport.pdf">PDF</a>{% endif %}
+      {% if s.statut in ("en_attente", "en_cours") %}<form method="post" action="/admin/scans/{{ s.id }}/arreter?retour={{ request.url.path|urlencode }}"><button class="link">Arrêter</button></form>
+      {% else %}<form method="post" action="/admin/scans/{{ s.id }}/relancer?retour={{ request.url.path|urlencode }}"><button class="link">Relancer</button></form>{% endif %}</td>
   </tr>
   {% else %}<tr><td colspan="9">Aucun scan.</td></tr>{% endfor %}
 </table>

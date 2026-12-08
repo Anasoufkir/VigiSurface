@@ -25,6 +25,7 @@ class Settings:
     retention_months: int = 24
     base_url: str = "https://localhost:4443"
     timezone: str = "Europe/Paris"
+    test_mode: bool = False
 
     @property
     def authorizations_file(self) -> Path:
@@ -73,4 +74,5 @@ def get_settings() -> Settings:
         retention_months=int(_env("VS_RETENTION_MOIS", "24")),
         base_url=_env("VS_BASE_URL", "https://localhost:4443").rstrip("/"),
         timezone=_env("VS_FUSEAU", "Europe/Paris"),
+        test_mode=_env("VS_MODE_TEST", "0") == "1",
     )

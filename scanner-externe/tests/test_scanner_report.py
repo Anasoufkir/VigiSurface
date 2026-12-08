@@ -85,3 +85,24 @@ def test_pdf_deux_pages(settings, authorized, tmp_path):
     assert "<svg" in html and "Ce qu'un attaquant voit" in html
     assert "Annexe technique" in html and "Constat 29" in html
     assert path.read_bytes()[:4] == b"%PDF"
+
+
+def test_mode_test_sans_autorisation(settings, monkeypatch, tmp_path):
+    from vigisurface.config import get_settings
+
+    with pytest.raises(scanner.ScanRefused):
+        scanner.run_scan("exemple.fr", Mode.actif, settings, dns_client=DNS, test_bypass=True,
+                         nmap_runner=lambda *a: pytest.fail("nmap ne doit pas tourner hors mode test"))
+    monkeypatch.setenv("VS_MODE_TEST", "1")
+    s = get_settings()
+    calls = []
+    dns = FakeDns({("exemple.fr", "A"): ["93.184.215.14", "10.0.0.5"]})
+    result = scanner.run_scan("exemple.fr", Mode.actif, s, dns_client=dns, test_bypass=True,
+                              vulndb=VulnDb(tmp_path / "c", online=False),
+                              nmap_runner=lambda ips, *a: calls.append(ips) or [])
+    assert calls == [["93.184.215.14"]] and result.ips_excluded == ["10.0.0.5"]
+    assert result.authorization_ref == "MODE-TEST"
+    assert any(e["evenement"] == "scan_sans_autorisation" for e in journal(s))
+    with pytest.raises(scanner.ScanRefused):
+        scanner.run_scan("exemple.fr", Mode.actif, s, dns_client=DNS, test_bypass=False,
+                         nmap_runner=lambda *a: pytest.fail("planifié : autorisation toujours exigée"))

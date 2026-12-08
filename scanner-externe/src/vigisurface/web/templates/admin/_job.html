@@ -2,5 +2,7 @@
 <div class="job {{ job.statut|replace('_', '-')|replace('é', 'e') }}" {% if job.statut in ("en_attente", "en_cours") %}hx-get="/admin/scans/{{ job.id }}/etat" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   <b>{{ job.cible }}</b> · {{ job.mode }} · {{ job.statut|replace('_', ' ') }} · {{ job.message }}
   {% if job.statut == "terminé" %}· <a href="/admin/scans/{{ job.id }}">Voir les failles</a> · <a href="/admin/scans/{{ job.id }}/rapport.pdf">PDF</a>{% endif %}
+  {% if job.statut in ("en_attente", "en_cours") %}<button class="link" hx-post="/admin/scans/{{ job.id }}/arreter" hx-target="closest .job" hx-swap="outerHTML" hx-confirm="Arrêter le scan de {{ job.cible }} ?">Arrêter</button>
+  {% else %}<button class="link" hx-post="/admin/scans/{{ job.id }}/relancer" hx-target="#jobs" hx-swap="afterbegin">Relancer</button>{% endif %}
 </div>
 {% else %}<div class="job refuse">{{ erreur }}</div>{% endif %}

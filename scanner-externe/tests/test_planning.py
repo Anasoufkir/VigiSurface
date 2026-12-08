@@ -74,3 +74,21 @@ def test_purge_rgpd(settings):
     assert not (settings.scans_dir / "old-1").exists()
     with session_scope(settings) as s:
         assert s.get(Scan, "new-1") is not None
+
+
+def test_annulation_pendant_le_scan(settings, monkeypatch):
+    from vigisurface.taches import cancel_scan
+
+    with session_scope(settings) as s:
+        s.add(Scan(id="c-1", cible="exemple.fr", mode="passif", statut="en_attente"))
+
+    def fake_run(*a, progress, **k):
+        cancel_scan(settings, "c-1", "test")
+        progress("Ports")
+        raise AssertionError("le scan aurait dû s'arrêter")
+
+    monkeypatch.setattr("vigisurface.taches.run_scan", fake_run)
+    assert execute_scan("c-1") == "annulé"
+    with session_scope(settings) as s:
+        assert s.get(Scan, "c-1").statut == "annulé"
+    assert not cancel_scan(settings, "c-1")

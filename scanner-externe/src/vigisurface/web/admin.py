@@ -145,6 +145,43 @@ def start_scan(request: Request, cible: str = Form(...), mode: Mode = Form(Mode.
     return templates.TemplateResponse(request, "admin/_job.html", {"job": row})
 
 
+def _back(path: str) -> str:
+    return path if path.startswith("/admin") and "//" not in path and "\\" not in path else "/admin"
+
+
+@router.post("/scans/{scan_id}/arreter", response_class=HTMLResponse)
+def stop_scan(request: Request, scan_id: str, retour: str = ""):
+    require_admin(request)
+    from ..taches import cancel_scan
+
+    cancel_scan(get_settings(), safe_id(scan_id), operator=f"web:{client_ip(request)}")
+    if retour:
+        return RedirectResponse(_back(retour), status_code=303)
+    with session_scope() as s:
+        return templates.TemplateResponse(request, "admin/_job.html", {"job": s.get(Scan, scan_id)})
+
+
+@router.post("/scans/{scan_id}/relancer", response_class=HTMLResponse)
+def restart_scan(request: Request, scan_id: str, retour: str = ""):
+    require_admin(request)
+    settings = get_settings()
+    with session_scope(settings) as s:
+        old = s.get(Scan, safe_id(scan_id))
+        if old is None:
+            raise HTTPException(404)
+        if old.statut in ("en_attente", "en_cours"):
+            raise HTTPException(409, "scan déjà en cours")
+        row = new_scan_row(old.cible, old.mode, "manuel", old.client, old.cible_obj, marque=old.marque,
+                           operateur=f"web:{client_ip(request)}")
+        s.add(row)
+    _journal().write("scan_relance", scan_id=row.id, depuis=scan_id, cible=row.cible, ip=client_ip(request))
+    enqueue_scan(settings, row.id)
+    if retour:
+        return RedirectResponse(_back(retour), status_code=303)
+    with session_scope() as s:
+        return templates.TemplateResponse(request, "admin/_job.html", {"job": s.get(Scan, row.id)})
+
+
 @router.get("/scans/{scan_id}/etat", response_class=HTMLResponse)
 def job_state(request: Request, scan_id: str):
     require_admin(request)

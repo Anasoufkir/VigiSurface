@@ -110,6 +110,10 @@ Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe tech
 
 Le scan mensuel d'une cible n'est créé que si le client a une offre payante active (Essentiel, Complet, Continu, ou client final d'un partenaire actif). Le scan actif reste refusé sans autorisation signée et valide du client.
 
+## Arrêter ou relancer un scan
+
+Dans `/admin`, chaque scan en attente ou en cours a un bouton « Arrêter » : la tâche est retirée de la file, ou le processus du worker est tué avec nmap. Le scan passe à « annulé » (journal `scan_annule`). Les autres ont un bouton « Relancer » qui crée un nouveau scan identique.
+
 ## Alertes et envois (étape 3)
 
 - Après chaque scan terminé d'un client Essentiel, Complet ou Continu (ou client final d'un partenaire) : alerte par e-mail pour chaque nouveau point critique certain (gravité critique, faille KEV, ou faille élevée confirmée) absent du scan précédent, et pour une note qui baisse de 2 lettres ou passe à D-F.
@@ -170,6 +174,7 @@ GitLab CI (`.gitlab-ci.yml` à la racine) : ruff, pytest sur PostgreSQL 16, imag
 | VS_FUSEAU | fuseau horaire (Europe/Paris) |
 | VS_RETENTION_MOIS | conservation des scans (24 mois, RGPD) |
 | VS_ADMIN_IPS | IP ou plages autorisées sur `/admin` (vide = toutes, jeton requis) |
+| VS_MODE_TEST | 1 = phase de test : scans actifs lancés depuis l'administration sans autorisation client (bandeau « MODE TEST », chaque scan journalisé `scan_sans_autorisation`). Jamais pour les scans planifiés. Remettre à 0 avant le premier client. |
 | VS_SMTP_HOST, VS_SMTP_PORT, VS_SMTP_SECURITE | serveur SMTP (starttls, ssl ou none) |
 | VS_SMTP_USER, VS_SMTP_PASSWORD, VS_SMTP_FROM | compte d'envoi et expéditeur |
 | VS_ADMIN_EMAIL | destinataire des avis d'administration |
