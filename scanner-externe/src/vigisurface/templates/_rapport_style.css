@@ -1,0 +1,58 @@
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 8.6pt; color: #13233A; line-height: 1.38; margin: 0; }
+.band { background: #13233A; color: #fff; margin: -13mm -13mm 0; padding: 8mm 13mm 7mm; display: flex; align-items: center; }
+.band svg.logo { width: 13mm; height: 15mm; margin-right: 4mm; }
+.band h1 { font-size: 18pt; margin: 0; letter-spacing: .4px; }
+.band h1 span { color: #E8743B; }
+.band .sub { margin: .8mm 0 0; color: #C9D2DE; font-size: 8.6pt; }
+.band .right { margin-left: auto; text-align: right; font-size: 8pt; color: #C9D2DE; }
+.band .right b { display: block; color: #fff; font-size: 10.5pt; }
+.stripe { height: 1.6mm; background: #E8743B; margin: 0 -13mm 5mm; }
+.meta { display: flex; gap: 2.5mm; margin-bottom: 5mm; }
+.meta div { flex: 1; background: #F4F6F9; border-radius: 2mm; padding: 2.2mm 3mm; }
+.meta small { display: block; color: #6B7685; font-size: 6.8pt; text-transform: uppercase; letter-spacing: .5px; }
+.meta b { font-size: 8.8pt; }
+.hero { display: flex; align-items: center; border: 1px solid #E3E7ED; border-radius: 3mm; padding: 3mm 5mm; margin-bottom: 4mm; }
+.hero .g { width: 44mm; flex: none; }
+.hero .g svg { width: 44mm; height: 44mm; }
+.hero h2 { margin: 0 0 1.5mm; font-size: 13pt; }
+.hero p { margin: 0 0 3mm; font-size: 9.6pt; }
+.facts { display: flex; gap: 2mm; flex-wrap: wrap; }
+.fact { background: #F4F6F9; border-radius: 10mm; padding: 1mm 3mm; font-size: 7.8pt; }
+.fact b { color: #E8743B; }
+.kpis { display: flex; gap: 2.5mm; margin-bottom: 5mm; }
+.kpi { flex: 1; border: 1px solid #E3E7ED; border-top: 1.4mm solid; border-radius: 2mm; padding: 2.4mm 3mm; }
+.kpi b { display: block; font-size: 17pt; line-height: 1.1; }
+.kpi span { color: #6B7685; font-size: 7.6pt; }
+h3 { font-size: 11pt; margin: 4mm 0 2.5mm; display: flex; align-items: center; }
+h3:before { content: ""; width: 1.3mm; height: 4.5mm; background: #E8743B; margin-right: 2.5mm; border-radius: .5mm; }
+table { width: 100%; border-collapse: collapse; }
+th { background: #13233A; color: #fff; text-align: left; padding: 1.8mm 2mm; font-size: 7.6pt; font-weight: bold; }
+td { padding: 1.7mm 2mm; border-bottom: 1px solid #E3E7ED; vertical-align: top; font-size: 7.9pt; }
+tr:nth-child(even) td { background: #F8F9FB; }
+table.prio td { font-size: 8.4pt; padding: 2.2mm 2mm; }
+table.prio td.n { width: 8mm; font-size: 12pt; font-weight: bold; color: #E8743B; text-align: center; }
+table.prio .r { color: #3C4A5C; font-size: 7.9pt; }
+table.fx { table-layout: fixed; } table.fx td { overflow-wrap: anywhere; }
+.tag { display: inline-block; font-size: 6.6pt; padding: .4mm 1.6mm; border-radius: 1mm; color: #fff; font-weight: bold; white-space: nowrap; margin: .3mm 0; }
+.critique { background: #B3261E; } .haute { background: #E8743B; } .moyenne { background: #E8B53B; color: #13233A; }
+.basse { background: #7D8B9C; } .info { background: #C9D2DE; color: #13233A; }
+.vuln { background: #13233A; } .kev { background: #6A1B9A; } .nc { background: #fff; color: #6B7685; border: 1px dashed #8A94A3; } .ok { background: #2E9E5B; }
+.small { font-size: 7.3pt; color: #4B5869; }
+.muted { color: #6B7685; }
+.cols { display: flex; gap: 4mm; }
+.cols > div { flex: 1; }
+.card { border: 1px solid #E3E7ED; border-radius: 3mm; padding: 3mm 4mm; }
+.card h4 { margin: 0 0 2.5mm; font-size: 9pt; }
+.card svg { width: 100%; height: auto; }
+.legend { display: flex; gap: 4mm; font-size: 7.2pt; color: #4B5869; margin-top: 1.5mm; }
+.legend i { display: inline-block; width: 3mm; height: 3mm; border-radius: .6mm; margin-right: 1mm; vertical-align: -.4mm; }
+.newpage { page-break-before: always; }
+.cta { background: #13233A; color: #fff; border-radius: 3mm; padding: 3.5mm 5mm; margin-top: 4mm; border-left: 2mm solid #E8743B; }
+.cta b { color: #E8743B; }
+.cta p { margin: 0; font-size: 8.4pt; }
+.cta .ref { color: #C9D2DE; font-size: 7pt; margin-top: 1.5mm; }
+.annex-head { background: #F4F6F9; border-left: 2mm solid #13233A; padding: 2.5mm 4mm; margin-bottom: 3mm; }
+.annex-head h2 { margin: 0; font-size: 13pt; }
+.annex-head p { margin: .8mm 0 0; color: #6B7685; font-size: 7.8pt; }
+.empty { color: #2E9E5B; font-weight: bold; padding: 3mm 0; }

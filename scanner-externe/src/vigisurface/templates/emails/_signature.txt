@@ -1,0 +1,22 @@
+
+--
+{{ b.signature_nom }}
+{% if b.signature_titre %}
+{{ b.signature_titre }}
+{% endif %}
+{{ b.signature_email }}{% if b.signature_tel %} · {{ b.signature_tel }}{% endif %}
+
+{% if b.site %}
+{{ b.site }}
+{% endif %}
+{% if b.mentions %}
+
+{{ b.mentions }}
+{% endif %}
+{% if b.mentions_url %}
+Mentions légales : {{ b.mentions_url }}
+Confidentialité : {{ b.confidentialite_url }}
+{% endif %}
+{% if b.desabonnement_url %}
+Se désabonner : {{ b.desabonnement_url }}
+{% endif %}

@@ -9,7 +9,8 @@ Scan externe non intrusif, note de A à F et rapport PDF pour dirigeant. Interfa
 | Service | Rôle |
 | --- | --- |
 | web | interface HTTPS 4443 (administration `/admin`), migrations Alembic au démarrage |
-| worker | exécute les scans de la file Redis, un à la fois (VPS partagé, débit nmap limité) |
+| worker | exécute les scans externes de la file Redis, un à la fois (VPS partagé, débit nmap limité) |
+| worker-interne | exécute les analyses internes (file `interne`), pour qu'une collecte d'agent n'attende pas la fin d'un scan |
 | planificateur | crée les scans mensuels dans la fenêtre `VS_FENETRE_SCAN` (01:00-06:00 par défaut, hors montage vidéo), purge RGPD quotidienne |
 | db | PostgreSQL 16 (clients, cibles, autorisations, historique des scans) |
 | redis | file d'attente des scans (RQ) |
@@ -114,6 +115,30 @@ Le scan mensuel d'une cible n'est créé que si le client a une offre payante ac
 
 Dans `/admin`, chaque scan en attente ou en cours a un bouton « Arrêter » : la tâche est retirée de la file, ou le processus du worker est tué avec nmap. Le scan passe à « annulé » (journal `scan_annule`). Les autres ont un bouton « Relancer » qui crée un nouveau scan identique.
 
+## Ce qui est installé chez le client, selon l'offre
+
+| Offre | Chez le client | Ce que fait la plateforme |
+| --- | --- | --- |
+| Audit gratuit, Essentiel | rien | scan externe non intrusif (autorisation signée) |
+| Complet, accès SSH | `install-ssh.sh` une fois : compte `audit` sans mot de passe, collecteur en lecture seule, sudo limité à ce script, clé de la plateforme restreinte à son IP et à cette commande | se connecte en SSH (à la demande ou chaque mois dans la fenêtre de scan), analyse la collecte |
+| Complet, sans SSH | rien d'installé : il lance `audit-collect.sh` et dépose le fichier (espace client ou envoi à l'admin) | analyse le fichier déposé |
+| Continu | `install-agent.sh` : service systemd horaire en lecture seule (`ProtectSystem=strict`), aucun port ouvert, sortie HTTPS seule | reçoit l'inventaire chaque heure (`POST /api/agent/collecte`, jeton `vsa_…`), alerte dans l'heure, signale les agents muets depuis 3 h |
+
+Commandes à transmettre : fiche client, section « Serveurs ». Scripts servis par la plateforme sous `/installation/` (avec `--pinnedpubkey` tant que le certificat est auto-signé). Désinstallation : `sudo bash install-ssh.sh --desinstaller` ou `sudo bash install-agent.sh --desinstaller`.
+
+## Analyse interne (offres Complet et Continu)
+
+- Moteur : `check_sec` du dépôt (copié dans l'image), paquets comparés aux avis Debian/Ubuntu via OSV, priorité KEV CISA et EPSS, indicateurs de compromission, écarts par rapport à une référence validée.
+- La dernière analyse de chaque serveur (moins de 35 jours) entre dans la note du scan externe (catégorie « Serveurs ») et dans le PDF.
+- Chaque analyse a son PDF (verdict, paquets à mettre à jour, priorités) et le rapport technique HTML complet de check_sec.
+- « Valider comme référence » est refusé tant qu'un indicateur de compromission n'est pas investigué (case « forcer »).
+- Analyse SSH : l'hôte doit figurer dans une autorisation signée du client (sauf mode test, journalisé).
+- Alertes : nouvelle faille P1 ou KEV, indicateur de compromission, écart critique ou élevé, par rapport à l'analyse précédente du serveur.
+
+## E-mails
+
+Tous les e-mails (rapport, alerte, alerte serveur, lien de connexion, notifications admin) ont une version HTML et une version texte : logo et couleurs VigiSurface, signature (`VS_SIGNATURE_NOM`, `VS_SIGNATURE_TITRE`, `VS_SIGNATURE_TEL`, `VS_EDITEUR_EMAIL`, `VS_SITE_URL`), mentions légales, lien de désabonnement (`/desabonnement/…` et en-tête `List-Unsubscribe` en un clic) pour les rapports et alertes. Clients finaux d'une ESN : marque blanche de l'ESN (ni logo ni signature VigiSurface). Réponse : `Reply-To` vers l'adresse de contact.
+
 ## Alertes et envois (étape 3)
 
 - Après chaque scan terminé d'un client Essentiel, Complet ou Continu (ou client final d'un partenaire) : alerte par e-mail pour chaque nouveau point critique certain (gravité critique, faille KEV, ou faille élevée confirmée) absent du scan précédent, et pour une note qui baisse de 2 lettres ou passe à D-F.
@@ -206,5 +231,5 @@ Sans `VS_DATABASE_URL`, la base est un fichier SQLite dans `data/` (développeme
 
 - TLS vérifié en Python (certificat, TLS 1.0/1.1/1.3), pas de testssl.sh : pas d'analyse fine des suites de chiffrement.
 - Correspondance des failles par CPE nmap : faux positifs possibles, d'où le statut « À vérifier » pour les versions de distribution.
-- OSV n'est pas utilisé pour le scan externe ; il servira à l'analyse interne (offre Complet), où les versions de paquets sont exactes.
+- OSV n'est pas utilisé pour le scan externe ; il sert à l'analyse interne (offres Complet et Continu), où les versions de paquets sont exactes.
 - DKIM : seuls les sélecteurs courants sont testés.

@@ -1,0 +1,7 @@
+{% if a %}
+<div class="job {{ a.statut|replace('_', '-')|replace('é', 'e') }}" {% if a.statut in ("en_attente", "en_cours") %}hx-get="/admin/analyses/{{ a.id }}/etat" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <b>Serveur {{ a.serveur.nom }}</b> · analyse interne ({{ {"ssh": "SSH", "script": "script", "agent": "agent"}[a.source] }}) · {{ a.statut|replace('_', ' ') }} · {{ a.message }}
+  {% if a.statut == "terminé" %}· <a href="/admin/analyses/{{ a.id }}">Voir</a> · <a href="/admin/analyses/{{ a.id }}/rapport.pdf">PDF</a>{% endif %}
+  {% if a.statut in ("en_attente", "en_cours") %}<form method="post" action="/admin/analyses/{{ a.id }}/arreter" class="inline-form"><button class="link">Arrêter</button></form>{% endif %}
+</div>
+{% endif %}

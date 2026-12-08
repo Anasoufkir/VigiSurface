@@ -1,0 +1,6 @@
+{{ sujet }}
+
+{{ texte }}
+
+Administration : {{ admin_url }}
+{% include "_signature.txt" %}

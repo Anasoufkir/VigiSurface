@@ -211,7 +211,8 @@ def planificateur(
     import time
     from datetime import datetime, timezone
 
-    from .planning import heartbeat, schedule_due
+    from .interne import silent_agents
+    from .planning import heartbeat, schedule_due, schedule_internal
 
     settings = get_settings()
     last_daily = None
@@ -221,6 +222,11 @@ def planificateur(
             created = schedule_due(settings, now)
             if created:
                 typer.echo(f"{now:%Y-%m-%d %H:%M} : {len(created)} scan(s) planifié(s)")
+            internes = schedule_internal(settings, now)
+            if internes:
+                typer.echo(f"{now:%Y-%m-%d %H:%M} : {len(internes)} analyse(s) interne(s) planifiée(s)")
+            if now.minute % 15 == 0:
+                silent_agents(settings, now)
             if last_daily != now.date():
                 daily(settings, now)
                 last_daily = now.date()
@@ -241,19 +247,22 @@ def daily(settings, now) -> None:
 
 
 @app.command()
-def worker() -> None:
-    """Exécuter les scans de la file Redis (un à la fois)."""
+def worker(
+    file: str = typer.Option("scans", "--file", help="scans (scans externes) ou interne (analyses internes)"),
+) -> None:
+    """Exécuter les tâches d'une file Redis (une à la fois)."""
     from redis import Redis
     from rq import Queue, Worker
 
-    from .taches import QUEUE_NAME
+    from .taches import QUEUE_INTERNE, QUEUE_NAME
 
     settings = get_settings()
     if not settings.redis_url:
         typer.secho("VS_REDIS_URL manquant", fg=typer.colors.RED, err=True)
         raise typer.Exit(2)
     conn = Redis.from_url(settings.redis_url)
-    Worker([Queue(QUEUE_NAME, connection=conn)], connection=conn).work(with_scheduler=False)
+    name = QUEUE_INTERNE if file == "interne" else QUEUE_NAME
+    Worker([Queue(name, connection=conn)], connection=conn).work(with_scheduler=False)
 
 
 @app.command()

@@ -1,0 +1,41 @@
+{% extends "admin/_base.html" if admin else "espace/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Serveur {{ a.serveur.nom }} · analyse interne</h2>
+  <p class="muted">{{ a.client.nom }} · {{ a.cree_le|dt }} · source : {{ {"ssh": "SSH lecture seule", "script": "script du client", "agent": "agent"}[a.source] }} · état : {{ a.statut|replace('_', ' ') }}{% if a.statut != "terminé" %} ({{ a.message }}){% endif %}</p>
+  {% if res %}
+  <p><span class="verdict v-{{ res.verdict }}">{{ res.verdict_label }}</span> {{ res.verdict_text }}</p>
+  <p class="muted">{{ res.os.pretty }} · {{ res.packages_count }} paquets · hôte déclaré {{ res.host }} · référence {{ "utilisée" if res.baseline.used else "absente" }}</p>
+  <div class="counts">
+    <span class="tag critique">{{ c.vuln_by_priority.P1 }} P1</span><span class="tag haute">{{ c.vuln_by_priority.P2 }} P2</span>
+    <span class="tag moyenne">{{ c.vuln_by_priority.P3 }} P3</span><span class="tag basse">{{ c.vuln_by_priority.P4 }} P4</span>
+    <span class="tag kev">{{ c.kev }} KEV</span><span class="tag critique">{{ c.compromise }} compromission</span><span class="tag info">{{ c.patch }} correctif(s) non actif(s)</span>
+  </div>
+  <p><a href="{{ base }}/analyses/{{ a.id }}/rapport.pdf">Rapport PDF</a> · <a href="{{ base }}/analyses/{{ a.id }}/technique.html">Rapport technique complet (HTML)</a></p>
+  {% if admin %}
+  <form method="post" action="/admin/analyses/{{ a.id }}/reference" class="row">
+    <label class="inline"><input type="checkbox" name="forcer" value="true"> forcer (après investigation)</label>
+    <button type="submit">Valider cet état comme référence</button>
+    <span class="muted">La référence sert à détecter les ajouts de comptes, clés SSH, tâches, services ou ports.</span>
+  </form>{% endif %}
+  {% endif %}
+</section>
+{% if res %}
+{% if urgent %}
+<section class="card"><h2>À traiter en priorité</h2>
+  <table>{% for f in urgent %}<tr><td><span class="tag {{ sevcss[f.severity] }}">{{ f.severity_fr }}</span></td><td><b>{{ f.title }}</b><br><span class="muted">{{ f.detail }}</span></td><td>{{ f.recommendation }}</td></tr>{% endfor %}</table>
+</section>{% endif %}
+<section class="card"><h2>Paquets à mettre à jour ({{ paquets|length }})</h2>
+  <table>
+    <tr><th>Paquet</th><th>Installé</th><th>Corrigé dans</th><th>Priorité</th><th>Failles</th></tr>
+    {% for p in paquets %}<tr><td><b>{{ p.nom }}</b></td><td>{{ p.version }}</td><td>{{ p.fixed or "pas encore" }}</td><td>{{ p.prio }}</td>
+      <td>{% if p.kev %}<span class="tag kev">KEV</span> {% endif %}{{ p.cves|join(", ") }}</td></tr>
+    {% else %}<tr><td colspan="5" class="ok">Aucune faille connue applicable.</td></tr>{% endfor %}
+  </table>
+</section>
+{% if autres %}
+<section class="card"><h2>Autres constats ({{ autres|length }})</h2>
+  <table>{% for f in autres %}<tr><td><span class="tag {{ sevcss[f.severity] }}">{{ f.severity_fr }}</span></td><td><b>{{ f.title }}</b>{% if f.detail %}<br><span class="muted">{{ f.detail }}</span>{% endif %}</td><td>{{ f.recommendation }}</td></tr>{% endfor %}</table>
+</section>{% endif %}
+{% endif %}
+{% endblock %}

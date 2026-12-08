@@ -17,20 +17,20 @@
 <section class="card">
   <h2>Nouveau scan</h2>
   <form hx-post="/admin/scans" hx-target="#jobs" hx-swap="afterbegin" class="row">
-    <input name="cible" placeholder="exemple.fr ou 203.0.113.10" required>
-    <select name="mode">
-      <option value="passif">Pré-audit passif</option>
-      <option value="actif">Scan actif {% if test_mode() %}(mode test : sans autorisation){% else %}(autorisation requise){% endif %}</option>
+    <select name="client_id" hx-get="/admin/types-scan" hx-target="#types" hx-trigger="change" aria-label="Client">
+      <option value="0">Sans client (prospect)</option>
+      {% for c in clients %}<option value="{{ c.id }}">{{ c.nom }} · {{ c.offre_effective }}</option>{% endfor %}
     </select>
-    <select name="client_id">
-      <option value="0">Sans client</option>
-      {% for c in clients %}<option value="{{ c.id }}">{{ c.nom }}</option>{% endfor %}
-    </select>
+    <span id="types" class="row" style="flex:1">{% with c=None, offre="aucune", cibles=[], parc=[] %}{% include "admin/_types_scan.html" %}{% endwith %}</span>
     <input name="marque" placeholder="Marque du rapport (sinon celle du client)" title="Nom affiché sur le rapport">
     <button type="submit">Lancer</button>
   </form>
-  <p class="muted">Les scans passent par la file d'attente : un seul à la fois, débit nmap limité.</p>
-  <div id="jobs">{% for job in jobs %}{% include "admin/_job.html" %}{% endfor %}</div>
+  <p class="muted">Deux files : scans externes (un à la fois, débit nmap limité) et analyses internes (lecture seule).</p>
+  <div id="jobs">{% for a in analyses_en_cours %}{% include "admin/_analyse.html" %}{% endfor %}{% for job in jobs %}{% include "admin/_job.html" %}{% endfor %}</div>
+</section>
+<section class="card" id="interne">
+  <h2>Dernières analyses internes</h2>
+  {% include "admin/_analyses.html" %}
 </section>
 <section class="card">
   <h2>Alertes récentes</h2>

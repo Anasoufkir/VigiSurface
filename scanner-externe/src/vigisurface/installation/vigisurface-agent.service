@@ -1,0 +1,25 @@
+[Unit]
+Description=VigiSurface : inventaire en lecture seule envoyé à la plateforme
+Documentation={{ base_url }}/installation
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/vigisurface/agent.sh
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=25%
+MemoryMax=256M
+TimeoutStartSec=900
+# Lecture seule garantie par systemd : tout le système de fichiers est monté en lecture seule
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+LockPersonality=yes

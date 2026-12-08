@@ -28,6 +28,7 @@ class Client(Base):
     statut: Mapped[str] = mapped_column(String(20), default="actif")
     notes: Mapped[str] = mapped_column(Text, default="")
     alertes: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    rapports_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     periodicite: Mapped[str] = mapped_column(String(10), default="mensuel", server_default="mensuel")
     mois_offert: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     stripe_customer_id: Mapped[str | None] = mapped_column(String(64), index=True)
@@ -39,6 +40,8 @@ class Client(Base):
     clients_finaux: Mapped[list["Client"]] = relationship(back_populates="partenaire")
     cibles: Mapped[list["Cible"]] = relationship(back_populates="client", cascade="all, delete-orphan")
     autorisations: Mapped[list["Autorisation"]] = relationship(back_populates="client_obj")
+    parc: Mapped[list["Serveur"]] = relationship(back_populates="client", cascade="all, delete-orphan",
+                                                 order_by="Serveur.nom")
 
     @property
     def est_partenaire(self) -> bool:
@@ -136,7 +139,10 @@ class Alerte(Base):
     __tablename__ = "alertes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), index=True)
+    scan_id: Mapped[str | None] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), index=True)
+    analyse_id: Mapped[str | None] = mapped_column(ForeignKey("analyses_internes.id", ondelete="CASCADE",
+                                                                                name="fk_alertes_analyse_id"),
+                                                   index=True)
     client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
     gravite: Mapped[str] = mapped_column(String(20))
     titre: Mapped[str] = mapped_column(String(300))
@@ -145,7 +151,8 @@ class Alerte(Base):
     envoyee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
-    scan: Mapped[Scan] = relationship()
+    scan: Mapped[Scan | None] = relationship()
+    analyse: Mapped["AnalyseInterne | None"] = relationship()
 
 
 class Envoi(Base):
@@ -197,3 +204,55 @@ class EvenementStripe(Base):
     id: Mapped[str] = mapped_column(String(80), primary_key=True)
     type: Mapped[str] = mapped_column(String(60))
     recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Serveur(Base):
+    """Serveur couvert par l'analyse interne (offres Complet et Continu)."""
+
+    __tablename__ = "serveurs"
+    __table_args__ = (UniqueConstraint("client_id", "nom", name="uq_serveur_client_nom"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    nom: Mapped[str] = mapped_column(String(100))
+    hote: Mapped[str] = mapped_column(String(253), default="")
+    port: Mapped[int] = mapped_column(Integer, default=22)
+    utilisateur: Mapped[str] = mapped_column(String(64), default="audit")
+    methode: Mapped[str] = mapped_column(String(10), default="ssh")
+    mode_ssh: Mapped[str] = mapped_column(String(10), default="forced")
+    mensuel: Mapped[bool] = mapped_column(Boolean, default=False)
+    prochaine_analyse: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    agent_jeton_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    agent_dernier_contact: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    agent_silence_signale: Mapped[bool] = mapped_column(Boolean, default=False)
+    reference_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    client: Mapped[Client] = relationship(back_populates="parc")
+
+
+class AnalyseInterne(Base):
+    __tablename__ = "analyses_internes"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    serveur_id: Mapped[int] = mapped_column(ForeignKey("serveurs.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(10))
+    statut: Mapped[str] = mapped_column(String(20), default="en_attente", index=True)
+    message: Mapped[str] = mapped_column(String(400), default="")
+    operateur: Mapped[str] = mapped_column(String(80), default="")
+    verdict: Mapped[str | None] = mapped_column(String(20))
+    verdict_label: Mapped[str | None] = mapped_column(String(40))
+    hote_declare: Mapped[str] = mapped_column(String(253), default="")
+    vuln: Mapped[int] = mapped_column(Integer, default=0)
+    kev: Mapped[int] = mapped_column(Integer, default=0)
+    p1: Mapped[int] = mapped_column(Integer, default=0)
+    compromission: Mapped[int] = mapped_column(Integer, default=0)
+    correctifs: Mapped[int] = mapped_column(Integer, default=0)
+    collecte_sha256: Mapped[str] = mapped_column(String(64), default="")
+    resultat: Mapped[dict | None] = mapped_column(JSON)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    serveur: Mapped[Serveur] = relationship()
+    client: Mapped[Client] = relationship()

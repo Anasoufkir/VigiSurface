@@ -91,6 +91,7 @@ class ScanResult(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
     subdomains: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+    internal_servers: list[str] = Field(default_factory=list)
     score: int = 100
     grade: str = "A"
 

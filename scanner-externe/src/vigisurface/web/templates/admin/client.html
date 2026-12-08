@@ -17,7 +17,7 @@
       <label>Niveau (client final ESN) <select name="niveau">{% for n in NIVEAUX %}<option {% if n == c.niveau %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
       <label>Statut <select name="statut">{% for st in STATUTS %}<option {% if st == c.statut %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></label>
       <label>Marque du rapport <input name="marque" value="{{ c.marque or '' }}" maxlength="60"></label>
-      <label>Serveurs analysés (offres Complet et Continu) <input type="number" min="0" name="serveurs" value="{{ c.serveurs }}"></label>
+      <label>Serveurs facturés (offres Complet et Continu, {{ parc|length }} déclaré(s)) <input type="number" min="0" name="serveurs" value="{{ c.serveurs }}"></label>
       <label>Notes internes <input name="notes" value="{{ c.notes }}"></label>
       <label class="check"><input type="checkbox" name="mois_offert" value="true" {% if c.mois_offert %}checked{% endif %}> 1er mois offert (5 premiers clients)</label>
       <button type="submit">Enregistrer</button>
@@ -62,6 +62,8 @@
   </form>
 </section>
 
+{% include "admin/_serveurs.html" %}
+
 <section class="card">
   <h2>Autorisations du client</h2>
   <table>
@@ -78,6 +80,7 @@
   <h2>Alertes</h2>
   <form method="post" action="/admin/clients/{{ c.id }}/alertes"><p class="muted">Alertes critiques par e-mail : {{ "activées" if c.alertes else "désactivées" }}
     (offres Essentiel, Complet, Continu ; destinataire {{ c.partenaire.email if c.partenaire else c.email }}) <button class="link">{{ "Désactiver" if c.alertes else "Activer" }}</button></p></form>
+  <form method="post" action="/admin/clients/{{ c.id }}/rapports-email"><p class="muted">Rapport mensuel par e-mail : {{ "activé" if c.rapports_email else "désactivé (désabonnement ou choix admin)" }} <button class="link">{{ "Désactiver" if c.rapports_email else "Activer" }}</button></p></form>
   {% include "admin/_alertes.html" %}
   <h2>Envois</h2>
   {% include "admin/_envois.html" %}

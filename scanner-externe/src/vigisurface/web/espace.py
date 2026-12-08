@@ -75,10 +75,10 @@ def request_link(request: Request, email: str = Form(...)):
             token = secrets.token_urlsafe(32)
             s.add(JetonConnexion(client_id=client.id, empreinte=_hash(token), ip=ip,
                                  expire_le=datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)))
-            brand = client.marque if client.est_partenaire and client.marque else "VigiSurface"
-            cid = client.id
+            b = mail.branding(settings, client)
+            brand, cid = b["nom"], client.id
     if token:
-        ctx = {"url": f"{settings.base_url}/espace/lien/{token}", "minutes": LINK_MINUTES, "brand": brand}
+        ctx = {"url": f"{settings.base_url}/espace/lien/{token}", "minutes": LINK_MINUTES, "b": b}
         text, html = mail.render("lien", **ctx)
         _send(settings, "lien", email, f"[{brand}] Votre lien de connexion", text, html, cid)
     Journal(settings.journal_file).write("lien_demande", ip=ip, connu=token is not None)
@@ -144,7 +144,10 @@ def _client_view(s, c: Client) -> dict:
                       .order_by(Scan.cree_le.desc())).all()
     alerts = s.scalars(select(Alerte).where(Alerte.client_id == c.id).order_by(Alerte.cree_le.desc())
                        .limit(10)).all()
-    return {"c": c, "scans": scans, "trend": history_chart(scans), "alertes": alerts, "cibles": c.cibles}
+    from .interne import espace_servers
+
+    return {"c": c, "scans": scans, "trend": history_chart(scans), "alertes": alerts, "cibles": c.cibles,
+            **espace_servers(s, c)}
 
 
 @router.get("/clients/{client_id}", response_class=HTMLResponse)

@@ -1,0 +1,58 @@
+<section class="card" id="serveurs">
+  <h2>Serveurs : analyse interne en lecture seule</h2>
+  {% if not interne_ok %}<p class="muted">Offre {{ c.offre_effective }} : l'analyse interne fait partie des offres Complet et Continu. Rien à installer chez le client pour cette offre.</p>{% endif %}
+  <table>
+    <tr><th>Serveur</th><th>Méthode</th><th>Dernière analyse</th><th>Verdict</th><th>Planification / agent</th><th></th></tr>
+    {% for srv in parc %}{% set a = derniere.get(srv.id) %}
+    <tr>
+      <td><b>{{ srv.nom }}</b>{% if srv.methode == "ssh" %}<br><span class="muted">{{ srv.utilisateur }}@{{ srv.hote }}:{{ srv.port }}{% if srv.mode_ssh == "push" %} · script envoyé{% endif %}</span>{% endif %}
+        {% if srv.reference_le %}<br><span class="muted">référence validée le {{ srv.reference_le|dt("%d/%m/%Y") }}</span>{% endif %}</td>
+      <td>{{ {"ssh": "SSH lecture seule", "script": "script du client", "agent": "agent (Continu)"}[srv.methode] }}</td>
+      <td>{% if a %}{{ a.cree_le|dt }}<br><span class="muted">{{ a.statut|replace('_', ' ') }}{% if a.statut != "terminé" %} : {{ a.message }}{% endif %}</span>{% else %}-{% endif %}</td>
+      <td>{% if a and a.verdict %}<span class="verdict v-{{ a.verdict }}">{{ a.verdict_label }}</span><br><span class="muted">{{ a.vuln }} faille(s), {{ a.kev }} KEV, {{ a.p1 }} P1</span>{% endif %}</td>
+      <td>{% if srv.methode == "ssh" %}{% if srv.mensuel %}mensuel{% if srv.prochaine_analyse %}, prochaine le {{ srv.prochaine_analyse|dt("%d/%m/%Y") }}{% endif %}{% else %}ponctuel{% endif %}
+          {% elif srv.methode == "agent" %}{% if srv.agent_jeton_hash %}dernier contact : {{ srv.agent_dernier_contact|dt if srv.agent_dernier_contact else "jamais" }}{% else %}jeton à générer{% endif %}
+          {% else %}dépôt manuel{% endif %}</td>
+      <td class="actions">
+        {% if a and a.statut == "terminé" %}<a href="/admin/analyses/{{ a.id }}">Voir</a><a href="/admin/analyses/{{ a.id }}/rapport.pdf">PDF</a>{% endif %}
+        {% if a and a.statut in ("en_attente", "en_cours") %}<form method="post" action="/admin/analyses/{{ a.id }}/arreter"><button class="link">Arrêter</button></form>{% endif %}
+        {% if srv.methode == "ssh" %}<form method="post" action="/admin/serveurs/{{ srv.id }}/analyser"><button class="link">Analyser maintenant</button></form>
+          <form method="post" action="/admin/serveurs/{{ srv.id }}/mensuel"><button class="link">{{ "Arrêter le mensuel" if srv.mensuel else "Activer le mensuel" }}</button></form>{% endif %}
+        {% if srv.methode == "agent" %}<form method="post" action="/admin/serveurs/{{ srv.id }}/jeton"><button class="link">{{ "Nouveau jeton" if srv.agent_jeton_hash else "Générer le jeton" }}</button></form>{% endif %}
+        <form method="post" action="/admin/serveurs/{{ srv.id }}/collecte" enctype="multipart/form-data" class="inline-form"><input type="file" name="fichier" required><button class="link">Déposer une collecte</button></form>
+        <form method="post" action="/admin/serveurs/{{ srv.id }}/supprimer"><button class="link">Supprimer</button></form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="6">Aucun serveur déclaré.</td></tr>{% endfor %}
+  </table>
+
+  <form method="post" action="/admin/clients/{{ c.id }}/serveurs" class="grid">
+    <label>Nom du serveur <input name="nom" placeholder="srv-web01" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,99}"></label>
+    <label>Méthode <select name="methode">
+      <option value="ssh">SSH lecture seule (la plateforme se connecte)</option>
+      <option value="script">Script lancé par le client (dépôt du fichier)</option>
+      <option value="agent">Agent horaire (offre Continu)</option></select></label>
+    <label>Hôte SSH (si SSH) <input name="hote" placeholder="203.0.113.10 ou srv.exemple.fr"></label>
+    <label>Port SSH <input type="number" name="port" value="22" min="1" max="65535"></label>
+    <label>Compte <input name="utilisateur" value="audit"></label>
+    <label>Mode SSH <select name="mode_ssh"><option value="forced">commande forcée + sudo limité (recommandé)</option><option value="push">script envoyé par SSH, sans sudo (couverture réduite)</option></select></label>
+    <label class="check"><input type="checkbox" name="mensuel" value="true" checked> analyse SSH mensuelle (dans la fenêtre de scan)</label>
+    <button type="submit">Ajouter le serveur</button>
+  </form>
+
+  <details class="how">
+    <summary>Ce que le client installe (à lui transmettre)</summary>
+    <p><b>Audit gratuit et Essentiel</b> : rien.</p>
+    <p><b>Complet, accès SSH</b> (une fois, en root, après relecture du script) : compte « audit » sans mot de passe, collecteur en lecture seule, sudo limité à ce seul script, clé de la plateforme restreinte {% if source_ip %}à l'IP {{ source_ip }} {% endif %}et à cette commande.</p>
+    <pre class="cmd">{{ install.ssh }}</pre>
+    {% if not cle_publique %}<p class="err">La clé SSH de la plateforme sera créée à l'ajout du premier serveur SSH.</p>{% else %}<p class="muted">Clé publique de la plateforme : <code>{{ cle_publique }}</code></p>{% endif %}
+    {% if not source_ip %}<p class="err">VS_SOURCE_IP n'est pas une IP : la clé ne sera pas restreinte par IP. Renseignez l'IP du VPS dans .env.</p>{% endif %}
+    <p><b>Complet, sans accès SSH</b> : le client lance le collecteur et vous envoie le fichier (ou le dépose dans son espace).</p>
+    <pre class="cmd">{{ install.script }}</pre>
+    <p><b>Continu</b> : générez un jeton sur la ligne du serveur, puis le client lance (le jeton lui est demandé) :</p>
+    <pre class="cmd">{{ install.agent }}</pre>
+    {% if install.pin %}<p class="muted">Certificat auto-signé : les commandes vérifient l'empreinte de la clé du serveur (--pinnedpubkey). Avec un certificat Let's Encrypt, l'option disparaît d'elle-même.</p>{% endif %}
+  </details>
+
+  {% if analyses %}<h3>Historique des analyses internes</h3>{% include "admin/_analyses.html" %}{% endif %}
+</section>

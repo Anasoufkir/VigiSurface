@@ -20,6 +20,7 @@ from ..planning import activate_schedule, new_scan_row
 from ..report import write_pdf
 from ..scanner import scan_dir
 from ..taches import enqueue_scan
+from .interne import servers_context
 from .common import RateLimiter, client_ip, history_chart, safe_id, scan_context, sign, templates, verify
 
 router = APIRouter(prefix="/admin")
@@ -98,10 +99,15 @@ def logout():
 
 
 def _dashboard_ctx(s) -> dict:
+    from ..db.models import AnalyseInterne
+
     settings = get_settings()
     return {
         "jobs": s.scalars(select(Scan).where(Scan.statut.in_(("en_attente", "en_cours")))
                           .order_by(Scan.cree_le)).all(),
+        "analyses_en_cours": s.scalars(select(AnalyseInterne).where(
+            AnalyseInterne.statut.in_(("en_attente", "en_cours"))).order_by(AnalyseInterne.cree_le)).all(),
+        "analyses": s.scalars(select(AnalyseInterne).order_by(AnalyseInterne.cree_le.desc()).limit(20)).all(),
         "scans": s.scalars(select(Scan).order_by(Scan.cree_le.desc()).limit(40)).all(),
         "clients": s.scalars(select(Client).order_by(Client.nom)).all(),
         "journal": Journal(settings.journal_file).read(30),
@@ -128,21 +134,54 @@ def _extra_dashboard(s) -> dict:
 
 
 @router.post("/scans", response_class=HTMLResponse)
-def start_scan(request: Request, cible: str = Form(...), mode: Mode = Form(Mode.passif),
+def start_scan(request: Request, cible: str = Form(""), mode: str = Form(""), type: str = Form(""),
                marque: str = Form(""), client_id: int = Form(0)):
+    """Lance l'analyse choisie : pré-audit passif, scan externe actif, analyse interne d'un serveur, ou les deux."""
     require_admin(request)
+    from .. import interne
+    from ..db.models import AnalyseInterne, Serveur
+
     settings = get_settings()
+    kind = type or mode or "passif"
+    operateur = f"web:{client_ip(request)}"
+    fragments: list[str] = []
+    internal_ids: list[int] = []
     with session_scope(settings) as s:
         client = s.get(Client, client_id) if client_id else None
-        try:
-            target = validate_target(cible)
-        except ValueError as exc:
-            return templates.TemplateResponse(request, "admin/_job.html", {"job": None, "erreur": str(exc)})
-        row = new_scan_row(target, mode.value, "manuel", client, marque=marque.strip() or None,
-                           operateur=f"web:{client_ip(request)}")
-        s.add(row)
-    enqueue_scan(settings, row.id)
-    return templates.TemplateResponse(request, "admin/_job.html", {"job": row})
+        internal_ok = client is not None and client.offre_effective in ("complet", "continu")
+        if kind.startswith("interne:") or kind == "complet":
+            if not internal_ok:
+                return templates.TemplateResponse(request, "admin/_job.html", {
+                    "job": None, "erreur": "Analyse interne réservée aux offres Complet et Continu."})
+            if kind == "complet":
+                internal_ids = [srv.id for srv in client.parc if srv.methode == "ssh"]
+            else:
+                sid = kind.split(":", 1)[1]
+                srv = s.get(Serveur, int(sid)) if sid.isdigit() else None
+                if srv is None or srv.client_id != client.id or srv.methode != "ssh":
+                    return templates.TemplateResponse(request, "admin/_job.html", {
+                        "job": None, "erreur": "Serveur inconnu ou sans accès SSH."})
+                internal_ids = [srv.id]
+        row = None
+        if kind in ("passif", "actif", "complet"):
+            try:
+                target = validate_target(cible)
+            except ValueError as exc:
+                return templates.TemplateResponse(request, "admin/_job.html", {"job": None, "erreur": str(exc)})
+            row = new_scan_row(target, "passif" if kind == "passif" else "actif", "manuel", client,
+                               marque=marque.strip() or None, operateur=operateur)
+            s.add(row)
+        elif not internal_ids:
+            return templates.TemplateResponse(request, "admin/_job.html", {"job": None, "erreur": "Type inconnu."})
+    analyses = [interne.start_ssh(settings, sid, operateur) for sid in internal_ids]
+    if row is not None:
+        enqueue_scan(settings, row.id)
+    with session_scope(settings) as s:
+        for aid in analyses:
+            fragments.append(templates.get_template("admin/_analyse.html").render(a=s.get(AnalyseInterne, aid)))
+        if row is not None:
+            fragments.append(templates.get_template("admin/_job.html").render(job=s.get(Scan, row.id)))
+    return HTMLResponse("".join(fragments))
 
 
 def _back(path: str) -> str:
@@ -332,6 +371,7 @@ def _extra_client(s, c) -> dict:
                              .limit(30)).all(),
         "envois": s.scalars(select(Envoi).where(Envoi.client_id == c.id).order_by(Envoi.cree_le.desc())
                             .limit(30)).all(),
+        **servers_context(s, c),
     }
 
 
@@ -372,10 +412,9 @@ def send_login_link(request: Request, client_id: int):
         c = _load_client(s, client_id)
         s.add(JetonConnexion(client_id=c.id, empreinte=_hash(token), ip=client_ip(request),
                              expire_le=datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)))
-        brand = c.marque if c.est_partenaire and c.marque else "VigiSurface"
-        to = c.email
-    text, html = mail.render("lien", url=f"{settings.base_url}/espace/lien/{token}", minutes=LINK_MINUTES,
-                             brand=brand)
+        b = mail.branding(settings, c)
+        brand, to = b["nom"], c.email
+    text, html = mail.render("lien", url=f"{settings.base_url}/espace/lien/{token}", minutes=LINK_MINUTES, b=b)
     _send(settings, "lien", to, f"[{brand}] Votre lien de connexion", text, html, client_id)
     return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
 
@@ -414,6 +453,15 @@ def toggle_alerts(request: Request, client_id: int):
     with session_scope() as s:
         c = _load_client(s, client_id)
         c.alertes = not c.alertes
+    return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/rapports-email")
+def toggle_report_mails(request: Request, client_id: int):
+    require_admin(request)
+    with session_scope() as s:
+        c = _load_client(s, client_id)
+        c.rapports_email = not c.rapports_email
     return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
 
 

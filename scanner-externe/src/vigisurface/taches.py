@@ -13,14 +13,16 @@ from .report import write_pdf
 from .scanner import ScanRefused, run_scan, scan_dir
 
 QUEUE_NAME = "scans"
+QUEUE_INTERNE = "interne"  # file distincte : une collecte d'agent n'attend pas la fin d'un scan externe
 JOB_TIMEOUT = 4 * 3600
+INTERNE_TIMEOUT = 1800
 
 
-def _queue(settings: Settings):
+def _queue(settings: Settings, name: str = QUEUE_NAME):
     from redis import Redis
     from rq import Queue
 
-    return Queue(QUEUE_NAME, connection=Redis.from_url(settings.redis_url), default_timeout=JOB_TIMEOUT)
+    return Queue(name, connection=Redis.from_url(settings.redis_url), default_timeout=JOB_TIMEOUT)
 
 
 def queue_length(settings: Settings) -> int | None:
@@ -36,12 +38,13 @@ class ScanCancelled(Exception):
     pass
 
 
-def enqueue(settings: Settings, func, *args, job_id: str | None = None) -> None:
+def enqueue(settings: Settings, func, *args, job_id: str | None = None, queue: str = QUEUE_NAME) -> None:
     """File Redis (RQ, un seul worker = un scan à la fois) ; sans Redis : fil local (développement)."""
     if os.environ.get("VS_TACHES_SYNCHRONES") == "1":
         func(*args)
     elif settings.redis_url:
-        _queue(settings).enqueue(func, *args, job_timeout=JOB_TIMEOUT, job_id=job_id)
+        timeout = INTERNE_TIMEOUT if queue == QUEUE_INTERNE else JOB_TIMEOUT
+        _queue(settings, queue).enqueue(func, *args, job_timeout=timeout, job_id=job_id)
     else:
         threading.Thread(target=func, args=args, daemon=True).start()
 
@@ -75,6 +78,33 @@ def cancel_scan(settings: Settings, scan_id: str, operator: str = "") -> bool:
         except Exception as exc:  # noqa: BLE001
             Journal(settings.journal_file).write("annulation_erreur", scan_id=scan_id, erreur=str(exc)[:300])
     Journal(settings.journal_file).write("scan_annule", scan_id=scan_id, cible=cible, operateur=operator)
+    return True
+
+
+def cancel_internal(settings: Settings, analyse_id: str, operator: str = "") -> bool:
+    from .db.models import AnalyseInterne
+
+    with session_scope(settings) as s:
+        row = s.get(AnalyseInterne, analyse_id)
+        if row is None or row.statut not in ("en_attente", "en_cours"):
+            return False
+        was_running = row.statut == "en_cours"
+        row.statut, row.message, row.fin = "annulé", f"Arrêté par {operator or 'l’administrateur'}", \
+            datetime.now(timezone.utc)
+    if settings.redis_url:
+        try:
+            from redis import Redis
+            from rq.command import send_stop_job_command
+            from rq.job import Job
+
+            conn = Redis.from_url(settings.redis_url)
+            if was_running:
+                send_stop_job_command(conn, f"interne-{analyse_id}")
+            else:
+                Job.fetch(f"interne-{analyse_id}", connection=conn).cancel()
+        except Exception as exc:  # noqa: BLE001
+            Journal(settings.journal_file).write("annulation_erreur", analyse=analyse_id, erreur=str(exc)[:300])
+    Journal(settings.journal_file).write("analyse_interne_annulee", analyse=analyse_id, operateur=operator)
     return True
 
 

@@ -1,8 +1,31 @@
 <!DOCTYPE html>
-<html lang="fr"><body style="margin:0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;color:#13233A">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden">
-<tr><td style="background:#13233A;color:#ffffff;padding:16px 24px;font-size:20px;font-weight:bold">{{ brand }}</td></tr>
-<tr><td style="padding:22px 24px;font-size:15px;line-height:1.5">{% block body %}{% endblock %}</td></tr>
-<tr><td style="padding:14px 24px;background:#f4f6f9;color:#6B7685;font-size:12px">Scan externe non intrusif, réalisé avec votre autorisation écrite. Ce message est automatique.</td></tr>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ brand }}</title></head>
+<body style="margin:0;padding:0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;color:#13233A">
+{% if preheader is defined %}<div style="display:none;max-height:0;overflow:hidden;color:#f4f6f9">{{ preheader }}</div>{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e3e7ee">
+<tr><td style="background:{{ b.couleur }};padding:18px 24px;border-bottom:4px solid {{ b.accent }}">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+  {% if not b.marque_blanche %}<td style="padding-right:12px;vertical-align:middle"><img src="cid:logo@vigisurface" width="30" height="34" alt="" style="display:block;border:0"></td>{% endif %}
+  <td style="vertical-align:middle;font-size:22px;font-weight:bold;color:#ffffff;letter-spacing:.3px">{% if b.marque_blanche %}{{ b.nom }}{% else %}Vigi<span style="color:{{ b.accent }}">Surface</span>{% endif %}</td>
+  </tr></table>
+  {% if b.accroche %}<div style="color:#c9d2de;font-size:12px;margin-top:6px">{{ b.accroche }}</div>{% endif %}
+</td></tr>
+<tr><td style="padding:24px;font-size:15px;line-height:1.55">
+{% block body %}{% endblock %}
+</td></tr>
+<tr><td style="padding:0 24px 22px 24px">
+  <table role="presentation" cellpadding="0" cellspacing="0" style="border-top:1px solid #e3e7ee;padding-top:14px;width:100%"><tr>
+  <td style="border-left:3px solid {{ b.accent }};padding-left:12px;font-size:13px;line-height:1.5;color:#13233A">
+    <b>{{ b.signature_nom }}</b>{% if b.signature_titre %}<br><span style="color:#6B7685">{{ b.signature_titre }}</span>{% endif %}
+    <br><a href="mailto:{{ b.signature_email }}" style="color:{{ b.accent }};text-decoration:none">{{ b.signature_email }}</a>{% if b.signature_tel %} · {{ b.signature_tel }}{% endif %}
+    {% if b.site %}<br><a href="{{ b.site }}" style="color:{{ b.couleur }};text-decoration:none">{{ b.site | replace("https://", "") }}</a>{% endif %}
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:14px 24px;background:#f4f6f9;color:#6B7685;font-size:11px;line-height:1.5">
+  {% block footer_note %}Analyse non intrusive, réalisée avec votre autorisation écrite. Message automatique : vous pouvez y répondre directement.{% endblock %}
+  {% if b.mentions %}<br>{{ b.mentions }}{% endif %}
+  {% if b.mentions_url %}<br><a href="{{ b.mentions_url }}" style="color:#6B7685">Mentions légales</a> · <a href="{{ b.confidentialite_url }}" style="color:#6B7685">Confidentialité</a>{% endif %}
+  {% if b.desabonnement_url %}{% if b.mentions_url %} · {% else %}<br>{% endif %}<a href="{{ b.desabonnement_url }}" style="color:#6B7685">Se désabonner de ces e-mails</a>{% endif %}
+</td></tr>
 </table></td></tr></table></body></html>

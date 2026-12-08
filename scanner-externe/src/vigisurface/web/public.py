@@ -267,3 +267,46 @@ async def stripe_webhook(request: Request):
         Journal(settings.journal_file).write("stripe_signature_invalide", ip=client_ip(request))
         return JSONResponse({"erreur": "signature invalide"}, status_code=400)
     return {"resultat": facturation.handle_event(settings, event)}
+
+
+@router.get("/desabonnement/{token}", response_class=HTMLResponse)
+def unsubscribe_page(request: Request, token: str):
+    from .. import mail
+    from ..db.models import Client
+
+    cid = mail.verify_unsubscribe(token[:120])
+    if cid is None:
+        raise HTTPException(404)
+    with session_scope() as s:
+        c = s.get(Client, cid)
+        if c is None:
+            raise HTTPException(404)
+        return _render(request, "public/desabonnement.html", token=token[:120], c=c, fait=None)
+
+
+@router.post("/desabonnement/{token}", response_class=HTMLResponse)
+async def unsubscribe(request: Request, token: str):
+    """Formulaire de la page, ou désabonnement en un clic (RFC 8058, en-tête List-Unsubscribe-Post)."""
+    from .. import mail
+    from ..db.models import Client
+
+    cid = mail.verify_unsubscribe(token[:120])
+    if cid is None:
+        raise HTTPException(404)
+    form = await request.form()
+    choix = str(form.get("choix", "tout"))
+    if choix not in ("rapports", "alertes", "tout", "reactiver"):
+        raise HTTPException(400)
+    with session_scope() as s:
+        c = s.get(Client, cid)
+        if c is None:
+            raise HTTPException(404)
+        if choix == "reactiver":
+            c.rapports_email, c.alertes = True, True
+        else:
+            if choix in ("rapports", "tout"):
+                c.rapports_email = False
+            if choix in ("alertes", "tout"):
+                c.alertes = False
+        Journal(get_settings().journal_file).write("desabonnement", client=cid, choix=choix, ip=client_ip(request))
+        return _render(request, "public/desabonnement.html", token=token[:120], c=c, fait=choix)

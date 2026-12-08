@@ -1,8 +1,10 @@
 name: vigisurface
 
 x-app: &app
-  build: .
-  image: vigisurface:1.0.0
+  build:
+    context: ..
+    dockerfile: scanner-externe/Dockerfile
+  image: vigisurface:1.1.0
   restart: unless-stopped
   env_file: .env
   environment:
@@ -51,6 +53,15 @@ services:
       disable: true
     cpus: "1.0"
     mem_limit: 1g
+
+  worker-interne:
+    <<: *app
+    container_name: vigisurface-worker-interne
+    command: ["vigisurface", "worker", "--file", "interne"]
+    healthcheck:
+      disable: true
+    cpus: "0.5"
+    mem_limit: 768m
 
   planificateur:
     <<: *app

@@ -1,0 +1,21 @@
+{% extends "public/_base.html" %}
+{% block title %}Préférences e-mail · VigiSurface{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>Préférences e-mail</h1>
+    <p class="lead">{{ c.nom }}</p>
+    {% if fait == "reactiver" %}<p class="ok-box">Les rapports et les alertes sont de nouveau envoyés par e-mail.</p>
+    {% elif fait %}<p class="ok-box">C'est noté. {% if fait in ("rapports", "tout") %}Les rapports mensuels ne sont plus envoyés par e-mail (ils restent disponibles dans votre espace client). {% endif %}{% if fait in ("alertes", "tout") %}Les alertes critiques ne sont plus envoyées.{% endif %}</p>{% endif %}
+    <p>Rapports mensuels par e-mail : <b>{{ "oui" if c.rapports_email else "non" }}</b> · Alertes critiques : <b>{{ "oui" if c.alertes else "non" }}</b></p>
+    <form method="post" action="/desabonnement/{{ token }}" class="form">
+      <label><input type="radio" name="choix" value="rapports"> Ne plus recevoir les rapports mensuels par e-mail</label><br>
+      <label><input type="radio" name="choix" value="alertes"> Ne plus recevoir les alertes critiques (déconseillé)</label><br>
+      <label><input type="radio" name="choix" value="tout" checked> Ne plus rien recevoir par e-mail</label><br>
+      <label><input type="radio" name="choix" value="reactiver"> Tout réactiver</label><br><br>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+    <p class="muted">Les e-mails de connexion à l'espace client, envoyés à votre demande, ne sont pas concernés. Le désabonnement n'arrête pas la surveillance ni l'abonnement.</p>
+  </div>
+</section>
+{% endblock %}

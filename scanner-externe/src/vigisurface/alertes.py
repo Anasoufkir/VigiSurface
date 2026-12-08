@@ -7,13 +7,14 @@ from sqlalchemy import select
 from . import mail
 from .config import Settings
 from .db import session_scope
-from .db.models import Alerte, Autorisation, Client, Envoi, Scan
+from .db.models import AnalyseInterne, Alerte, Autorisation, Client, Envoi, Scan
 from .journal import Journal
 from .models import Finding, ScanResult, Severity, Status
 from .report import GRADE_TEXT, SEV_LABEL
 from .scanner import scan_dir
 
 ALERT_OFFERS = ("essentiel", "complet", "continu")
+INTERNAL_OFFERS = ("complet", "continu")
 GRADES = "ABCDEF"
 
 
@@ -50,9 +51,11 @@ def recipient(client: Client) -> str:
 
 def _send(settings: Settings, kind: str, to: str, subject: str, text: str, html: str | None,
           client_id: int | None = None, scan_id: str | None = None,
-          attachments: list[tuple[str, bytes, str]] | None = None) -> bool:
+          attachments: list[tuple[str, bytes, str]] | None = None, b: dict | None = None) -> bool:
     try:
-        statut, erreur = mail.send(to, subject, text, html, attachments, settings), ""
+        statut, erreur = mail.send(to, subject, text, html, attachments, settings,
+                                   unsubscribe_url=(b or {}).get("desabonnement_url"),
+                                   reply_to=(b or {}).get("signature_email")), ""
     except Exception as exc:  # noqa: BLE001
         statut, erreur = "erreur", str(exc)[:400]
     with session_scope(settings) as s:
@@ -91,15 +94,18 @@ def process_scan(settings: Settings, scan_id: str) -> list[int]:
                                      cle=f"note|{previous.grade}|{result.grade}"))
             s.add_all(alerts)
             s.flush()
-        ctx = dict(client=client, row=row, r=result, brand=row.marque, alerts=alerts, previous=previous,
+        b = mail.branding(settings, client, unsubscribe=True)
+        ctx = dict(client=client, row=row, r=result, b=b, alerts=alerts, previous=previous,
                    grade_text=GRADE_TEXT[result.grade], SEV_LABEL=SEV_LABEL, espace_url=espace_url(settings, client),
-                   priorities=[f for f in result.confirmed_findings() if f.severity != Severity.info][:3])
-        to, client_id, send_report = recipient(client), client.id, row.origine == "planifié"
+                   priorities=[f for f in result.confirmed_findings() if f.severity != Severity.info][:3],
+                   preheader=f"Nouveau point critique sur {result.target}")
+        to, client_id = recipient(client), client.id
+        send_report = row.origine == "planifié" and client.rapports_email
         alert_ids = [a.id for a in alerts]
     if alert_ids:
         text, html = mail.render("alerte", **ctx)
-        subject = f"[{ctx['brand']}] Alerte : {len(alert_ids)} point(s) critique(s) sur {result.target}"
-        if _send(settings, "alerte", to, subject, text, html, client_id, scan_id):
+        subject = f"[{b['nom']}] Alerte : {len(alert_ids)} point(s) critique(s) sur {result.target}"
+        if _send(settings, "alerte", to, subject, text, html, client_id, scan_id, b=b):
             with session_scope(settings) as s:
                 for a in s.scalars(select(Alerte).where(Alerte.id.in_(alert_ids))):
                     a.envoyee_le = datetime.now(timezone.utc)
@@ -123,22 +129,94 @@ def send_report_mail(settings: Settings, scan_id: str, to: str | None = None) ->
         pdf = scan_dir(settings, scan_id) / "rapport.pdf"
         if not pdf.exists():
             write_pdf(result, pdf, row.marque)
-        ctx = dict(client=client, row=row, r=result, brand=row.marque, grade_text=GRADE_TEXT[result.grade],
+        b = mail.branding(settings, client, unsubscribe=client is not None)
+        ctx = dict(client=client, row=row, r=result, b=b, grade_text=GRADE_TEXT[result.grade],
                    SEV_LABEL=SEV_LABEL, espace_url=espace_url(settings, client), counts=result.counts(),
-                   priorities=[f for f in result.confirmed_findings() if f.severity != Severity.info][:3])
+                   priorities=[f for f in result.confirmed_findings() if f.severity != Severity.info][:3],
+                   preheader=f"Note {result.grade} ({result.score}/100) pour {result.target}")
         client_id = client.id if client else None
     text, html = mail.render("rapport", **ctx)
-    subject = f"[{ctx['brand']}] Rapport d'exposition {result.target} : note {result.grade}"
-    name = f"{ctx['brand'].lower().replace(' ', '-')}-{result.target}-{result.started_at:%Y-%m}.pdf"
+    subject = f"[{b['nom']}] Rapport d'exposition {result.target} : note {result.grade}"
+    name = f"{b['nom'].lower().replace(' ', '-')}-{result.target}-{result.started_at:%Y-%m}.pdf"
     return _send(settings, "rapport", to, subject, text, html, client_id, scan_id,
-                 [(name, pdf.read_bytes(), "application/pdf")])
+                 [(name, pdf.read_bytes(), "application/pdf")], b=b)
 
 
 def notify_admin(settings: Settings, subject: str, text: str) -> bool:
     admin = mail.SmtpConfig.from_env().admin
     if not admin:
         return False
-    return _send(settings, "admin", admin, f"[VigiSurface] {subject}", text, None)
+    body, html = mail.render("admin", settings, sujet=subject, texte=text, admin_url=f"{settings.base_url}/admin",
+                             preheader=subject)
+    return _send(settings, "admin", admin, f"[VigiSurface] {subject}", body, html)
+
+
+# ------------------------------------------------------------ analyse interne --
+
+def internal_key(serveur_id: int, f: dict) -> str:
+    ident = f.get("extra", {}).get("cve") or f.get("key") or f.get("title", "")
+    return f"interne|{serveur_id}|{f['category']}|{ident}"[:400]
+
+
+def internal_alertable(f: dict) -> bool:
+    if f.get("accepted"):
+        return False
+    cat, sev, extra = f["category"], f["severity"], f.get("extra", {})
+    if cat == "compromise":
+        return True
+    if cat == "vuln":
+        return extra.get("priority") == "P1" or bool(extra.get("kev"))
+    return cat == "drift" and sev in ("critical", "high")
+
+
+def process_internal(settings: Settings, analyse_id: str) -> list[int]:
+    """Après une analyse interne : alerte sur les nouveaux points critiques (P1, KEV, compromission, écart)."""
+    with session_scope(settings) as s:
+        row = s.get(AnalyseInterne, analyse_id)
+        if row is None or row.statut != "terminé" or not row.resultat:
+            return []
+        client, serveur = row.client, row.serveur
+        if client.offre_effective not in INTERNAL_OFFERS or not client.abonne or not client.alertes:
+            return []
+        prev = s.scalars(select(AnalyseInterne).where(AnalyseInterne.serveur_id == row.serveur_id,
+                                                      AnalyseInterne.statut == "terminé",
+                                                      AnalyseInterne.id != row.id,
+                                                      AnalyseInterne.cree_le <= row.cree_le)
+                         .order_by(AnalyseInterne.cree_le.desc()).limit(1)).first()
+        known = {internal_key(serveur.id, f) for f in (prev.resultat or {}).get("findings", [])
+                 if internal_alertable(f)} if prev else set()
+        sev = {"critical": "critique", "high": "haute", "medium": "moyenne", "low": "basse", "info": "info"}
+        alerts, seen = [], set()
+        for f in row.resultat.get("findings", []):
+            key = internal_key(serveur.id, f)
+            if not internal_alertable(f) or key in known or key in seen:
+                continue
+            seen.add(key)
+            extra = f.get("extra", {})
+            titre = f["title"]
+            if f["category"] == "vuln":
+                titre = f"{extra.get('cve', '')} sur {extra.get('package', '?')} {extra.get('version', '')}".strip()
+                titre += " (exploitée, KEV)" if extra.get("kev") else " (priorité P1)"
+            alerts.append(Alerte(analyse_id=row.id, client_id=client.id, gravite=sev.get(f["severity"], "haute"),
+                                 titre=f"{serveur.nom} : {titre}"[:300],
+                                 detail=(f.get("recommendation") or f.get("detail") or "")[:2000], cle=key))
+        if not alerts:
+            return []
+        s.add_all(alerts)
+        s.flush()
+        b = mail.branding(settings, client, unsubscribe=True)
+        ctx = dict(b=b, alerts=alerts[:20], serveur=serveur.nom, verdict=row.verdict_label or row.verdict,
+                   quand=row.fin or row.cree_le, espace_url=espace_url(settings, client),
+                   preheader=f"Nouveau point critique sur {serveur.nom}")
+        text, html = mail.render("alerte_interne", **ctx)
+        to, client_id, nom = recipient(client), client.id, serveur.nom
+        alert_ids = [a.id for a in alerts]
+    subject = f"[{b['nom']}] Alerte : {len(alert_ids)} point(s) critique(s) sur {nom}"
+    if _send(settings, "alerte", to, subject, text, html, client_id, None, b=b):
+        with session_scope(settings) as s:
+            for a in s.scalars(select(Alerte).where(Alerte.id.in_(alert_ids))):
+                a.envoyee_le = datetime.now(timezone.utc)
+    return alert_ids
 
 
 def scan_refused(settings: Settings, scan_id: str, motif: str) -> None:
