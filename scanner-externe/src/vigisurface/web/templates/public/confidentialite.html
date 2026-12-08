@@ -1,8 +1,8 @@
 {% extends "public/_base.html" %}
 {% block title %}Confidentialité · VigiSurface{% endblock %}
 {% block content %}
-<section class="card prose">
-  <h2>Politique de confidentialité</h2>
+<section class="section"><div class="wrap narrow prose">
+  <h1>Politique de confidentialité</h1>
   <p><b>Responsable du traitement :</b> {{ editeur.nom }}, {{ editeur.email }}.</p>
   <h3>Données traitées</h3>
   <ul>
@@ -25,5 +25,5 @@
   <p>Accès, rectification, effacement, limitation, opposition et portabilité : écrire à {{ editeur.email }}. Réclamation possible auprès de la CNIL (cnil.fr).</p>
   <h3>Cookies</h3>
   <p>Uniquement un cookie de session, strictement nécessaire, posé à la connexion à l'espace client ou à l'administration. Aucun cookie de mesure d'audience ni publicitaire.</p>
-</section>
+</div></section>
 {% endblock %}

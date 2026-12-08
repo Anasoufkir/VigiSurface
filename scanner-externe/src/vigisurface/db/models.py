@@ -182,6 +182,8 @@ class Demande(Base):
     entreprise: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(254))
     domaine: Mapped[str] = mapped_column(String(253))
+    offre: Mapped[str] = mapped_column(String(20), default="audit", server_default="audit")
+    telephone: Mapped[str] = mapped_column(String(40), default="", server_default="")
     message: Mapped[str] = mapped_column(Text, default="")
     ip: Mapped[str] = mapped_column(String(64), default="")
     statut: Mapped[str] = mapped_column(String(20), default="nouvelle")

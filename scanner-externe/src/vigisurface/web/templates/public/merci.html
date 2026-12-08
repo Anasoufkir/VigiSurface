@@ -1,0 +1,16 @@
+{% extends "public/_base.html" %}
+{% block title %}Demande envoyée · VigiSurface{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow thanks">
+    <div class="thanks-icon">✓</div>
+    <h1>Merci, votre demande est enregistrée.</h1>
+    <p class="lead">Offre : <b>{{ page.titre }}</b>. {{ suite }}</p>
+    <p class="muted">Aucune analyse n'est lancée avant réception de l'autorisation signée.</p>
+    <div class="hero-actions center">
+      <a class="btn" href="/">Retour à l'accueil</a>
+      <a class="btn-ghost dark" href="/offres">Voir les offres</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -350,7 +350,9 @@ def demande_to_client(request: Request, demande_id: int):
         d = s.get(Demande, demande_id)
         if d is None:
             raise HTTPException(404)
-        c = Client(nom=d.entreprise or d.nom, email=d.email, offre="audit", notes=f"Contact : {d.nom}\n{d.message}")
+        offre = "partenaire" if d.offre == "partenaire" else "audit"
+        notes = f"Contact : {d.nom}{' · ' + d.telephone if d.telephone else ''}\nOffre demandée : {d.offre}\n{d.message}"
+        c = Client(nom=d.entreprise or d.nom, email=d.email, offre=offre, notes=notes)
         s.add(c)
         s.flush()
         d.statut, d.client_id = "convertie", c.id

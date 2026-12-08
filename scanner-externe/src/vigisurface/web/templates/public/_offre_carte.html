@@ -1,0 +1,13 @@
+{# o = Offre ; carte entièrement cliquable vers la page de l'offre #}
+<a class="offer-card{% if o.code == 'essentiel' %} featured{% endif %}" href="/offres/{{ o.code }}">
+  {% if o.code == 'essentiel' %}<span class="badge">Le plus choisi</span>{% endif %}
+  <h3>{{ o.nom }}</h3>
+  <p class="offer-resume">{{ o.resume }}</p>
+  <p class="price" {% if o.prix %}data-mensuel="{{ euros(o.prix) }}" data-annuel="{{ euros(o.prix * annuel) }}"{% endif %}>
+    {% if o.prix %}<span class="amount">{{ euros(o.prix) }}</span> <small class="per" data-mensuel="HT / mois" data-annuel="HT / an">HT / mois</small>
+    {% else %}<span class="amount">0 €</span> <small>sans engagement</small>{% endif %}
+  </p>
+  {% if o.serveur %}<p class="extra">+ {{ euros(o.serveur) }} HT / serveur au-delà de 3</p>{% elif o.prix %}<p class="extra">1 domaine, 5 adresses IP</p>{% else %}<p class="extra">1 analyse, 1 rapport</p>{% endif %}
+  <ul>{% for p in o.points %}<li>{{ p }}</li>{% endfor %}</ul>
+  <span class="offer-cta">{{ pages[o.code].cta }} →</span>
+</a>

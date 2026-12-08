@@ -1,0 +1,11 @@
+<div class="table-wrap">
+<table class="tier-table">
+  <thead><tr><th>Clients finaux</th><th>Essentiel</th><th>Complet</th><th>Continu</th></tr></thead>
+  <tbody>
+  {% for low, high, p in paliers %}
+  <tr data-low="{{ low }}" data-high="{{ high or '' }}"><td>{{ low }}{% if high %} à {{ high }}{% else %} et plus{% endif %}</td><td>{{ euros(p.essentiel) }}</td><td>{{ euros(p.complet) }}</td><td>{{ euros(p.continu) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Prix HT par client final et par mois.</p>

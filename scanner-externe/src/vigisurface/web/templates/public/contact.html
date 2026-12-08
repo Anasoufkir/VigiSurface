@@ -1,0 +1,17 @@
+{% extends "public/_base.html" %}
+{% block title %}Contact · VigiSurface{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap">
+    <p class="eyebrow">Contact</p>
+    <h1>Une question, un devis, un audit gratuit ?</h1>
+    <p class="lead">Choisissez l'offre qui vous intéresse : je vous réponds personnellement sous 48 h ouvrées. Vous pouvez aussi écrire à <a href="mailto:{{ editeur.email }}">{{ editeur.email }}</a>.</p>
+  </div>
+</section>
+<section class="section" id="demande">
+  <div class="wrap form-wrap">
+    {% set origine = 'contact' %}
+    {% include "public/_formulaire.html" %}
+  </div>
+</section>
+{% endblock %}

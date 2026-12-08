@@ -1,62 +1,95 @@
 {% extends "public/_base.html" %}
 {% block title %}VigiSurface · Voyez vos serveurs comme un attaquant les voit{% endblock %}
 {% block content %}
-<section class="hero-public">
-  <h1>Voyez vos serveurs comme un attaquant les voit. <span>Chaque mois.</span></h1>
-  <p>VigiSurface analyse chaque mois ce que vos serveurs exposent sur Internet : ports ouverts, logiciels et versions, failles connues et exploitées, certificats, en-têtes du site, protection de vos e-mails. Vous recevez une note de A à F et un rapport de 2 pages, clair pour un dirigeant.</p>
-  <p><a class="btn" href="#audit">Demander un audit gratuit</a></p>
-</section>
-
-<section class="card">
-  <h2>Comment ça marche</h2>
-  <ol class="steps">
-    <li><b>Autorisation signée.</b> Vous listez vos domaines et adresses IP. Rien n'est analysé sans votre accord écrit.</li>
-    <li><b>Analyse non intrusive.</b> Depuis une adresse fixe, à débit limité : aucune exploitation, aucun mot de passe testé.</li>
-    <li><b>Rapport sous 48 h.</b> Note A-F, priorités, recommandations ; annexe technique pour votre prestataire.</li>
-    <li><b>Suivi mensuel.</b> Historique, évolution de la note, alerte dès qu'un point critique apparaît.</li>
-  </ol>
-  <p class="muted">Ni test d'intrusion, ni logiciel à installer. Les failles signalées « Vulnérable » sont certaines (version exacte) ; le reste est présenté à part, sans effet sur la note.</p>
-</section>
-
-<section class="offres" id="offres">
-  {% for o in offres %}
-  <div class="card offre {% if o.code == 'essentiel' %}mise-en-avant{% endif %}">
-    <h3>{{ o.nom }}</h3>
-    <p class="prix">{% if o.prix %}{{ euros(o.prix) }} <small>HT / mois</small>{% else %}0 €{% endif %}</p>
-    <p class="muted">{{ o.resume }}</p>
-    <ul>{% for p in o.points %}<li>{{ p }}</li>{% endfor %}</ul>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Surveillance de l'exposition Internet</p>
+      <h1>Voyez vos serveurs comme un attaquant les voit. <span>Chaque mois.</span></h1>
+      <p class="lead">Ports ouverts, logiciels et versions, failles connues et exploitées, certificats, en-têtes du site, protection de vos e-mails : VigiSurface analyse ce que vos serveurs exposent et vous remet une note de A à F avec un rapport de 2 pages, clair pour un dirigeant.</p>
+      <div class="hero-actions">
+        <a class="btn btn-big" href="/offres/audit#demande">Demander un audit gratuit</a>
+        <a class="btn-ghost" href="/offres">Voir les offres</a>
+      </div>
+      <ul class="hero-points"><li>Non intrusif</li><li>Rien à installer</li><li>Rapport sous 48 h</li></ul>
+    </div>
+    <div class="report-mock" aria-hidden="true">
+      <div class="mock-head"><span>Rapport mensuel</span><span>exemple.fr</span></div>
+      <div class="mock-grade"><span class="grade-big gC">C</span><div><b>Exposition moyenne</b><br><small>Note précédente : D · en progrès</small></div></div>
+      <ul class="mock-list">
+        <li><span class="sev crit">Critique</span> Faille exploitée (KEV) sur le serveur VPN</li>
+        <li><span class="sev high">Haute</span> Base de données joignable depuis Internet</li>
+        <li><span class="sev med">Moyenne</span> Certificat expirant dans 12 jours</li>
+        <li><span class="sev low">Basse</span> DMARC en mode surveillance</li>
+      </ul>
+      <div class="mock-bars"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span><span class="b5"></span><span class="b6"></span></div>
+    </div>
   </div>
-  {% endfor %}
-</section>
-<section class="card">
-  <h2>ESN, infogéreurs, intégrateurs : offre Partenaire en marque blanche</h2>
-  <p>Rapports et alertes à votre marque, tous vos clients dans un seul espace. Prix HT par client final et par mois :</p>
-  <table>
-    <tr><th>Clients finaux</th><th>Essentiel</th><th>Complet</th><th>Continu</th></tr>
-    {% for low, high, p in paliers %}
-    <tr><td>{{ low }}{% if high %} à {{ high }}{% else %} et plus{% endif %}</td><td>{{ euros(p.essentiel) }}</td><td>{{ euros(p.complet) }}</td><td>{{ euros(p.continu) }}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="muted">Abonnement annuel : 2 mois offerts. Options : audit ponctuel complet 240 €, rapport de conformité trimestriel +25 €/mois, accompagnement sur devis.</p>
 </section>
 
-<section class="card narrow-form" id="audit">
-  <h2>Demander un audit gratuit</h2>
-  {% if envoye %}
-  <p class="ok-box">Merci, votre demande est enregistrée. Je vous recontacte sous 48 h ouvrées avec l'autorisation à signer.</p>
-  {% else %}
-  {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
-  <form method="post" action="/audit-gratuit#audit" class="grid">
-    <label>Nom <input name="nom" required maxlength="200" autocomplete="name"></label>
-    <label>Entreprise <input name="entreprise" required maxlength="200" autocomplete="organization"></label>
-    <label>E-mail professionnel <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-    <label>Domaine à analyser <input name="domaine" required maxlength="253" placeholder="exemple.fr"></label>
-    <label class="full">Message (facultatif) <textarea name="message" rows="3" maxlength="2000"></textarea></label>
-    <label class="hp" aria-hidden="true">Site <input name="site" tabindex="-1" autocomplete="off"></label>
-    <label class="check full"><input type="checkbox" name="consentement" value="1" required> J'accepte que mes coordonnées servent uniquement à traiter cette demande (<a href="/confidentialite">confidentialité</a>).</label>
-    <button type="submit">Envoyer la demande</button>
-  </form>
-  <p class="muted">Aucune analyse n'est lancée avant réception de l'autorisation signée.</p>
-  {% endif %}
+<section class="band">
+  <div class="wrap stats">
+    <div><b>~21 700</b><span>vulnérabilités publiées au 1er semestre 2026</span></div>
+    <div><b>~4 000</b><span>d'entre elles avec un code d'exploitation public</span></div>
+    <div><b>~15 000</b><span>entités concernées par NIS2 en France</span></div>
+  </div>
+  <p class="wrap sources">Sources : Flashpoint (S1 2026), Numeum.</p>
+</section>
+
+<section class="section" id="fonctionnement">
+  <div class="wrap">
+    <h2 class="section-title">Comment ça marche</h2>
+    <ol class="steps">
+      <li><span class="step-num">1</span><h3>Autorisation signée</h3><p>Vous listez vos domaines et adresses IP. Rien n'est analysé sans votre accord écrit.</p></li>
+      <li><span class="step-num">2</span><h3>Analyse non intrusive</h3><p>Depuis une adresse fixe, à débit limité : aucune exploitation, aucun mot de passe testé.</p></li>
+      <li><span class="step-num">3</span><h3>Rapport sous 48 h</h3><p>Note A-F, priorités, recommandations, et une annexe technique pour votre prestataire.</p></li>
+      <li><span class="step-num">4</span><h3>Suivi mensuel</h3><p>Historique, évolution de la note, alerte dès qu'un point critique apparaît.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <h2 class="section-title">Ce qui est vérifié</h2>
+    <div class="checks">
+      <div><h3>Ports et services</h3><p>Ce qui répond sur Internet, et ce qui ne devrait pas : bases de données, administration à distance, interfaces oubliées.</p></div>
+      <div><h3>Versions et failles</h3><p>Correspondance avec les bases publiques (NVD, OSV, avis Debian/Ubuntu), priorité aux failles réellement exploitées (KEV CISA, EPSS).</p></div>
+      <div><h3>Certificats TLS</h3><p>Expiration, protocoles obsolètes, chiffrements faibles.</p></div>
+      <div><h3>En-têtes du site</h3><p>Protections du navigateur absentes ou mal réglées (HSTS, CSP, cadres).</p></div>
+      <div><h3>E-mails</h3><p>SPF, DKIM et DMARC : ce qui permet ou non d'usurper votre nom de domaine.</p></div>
+      <div><h3>Fiabilité</h3><p>« Vulnérable » seulement quand la version exacte est concernée. Les versions corrigées par votre distribution sont signalées « À vérifier ».</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="offres">
+  <div class="wrap">
+    <h2 class="section-title">Les offres</h2>
+    <p class="section-lead">Cliquez sur une offre pour voir son détail. Prix HT, sans engagement.</p>
+    {% include "public/_bascule.html" %}
+    <div class="offer-grid">
+      {% for o in offres %}{% include "public/_offre_carte.html" %}{% endfor %}
+    </div>
+    <a class="partner-strip" href="/offres/partenaire">
+      <div><b>ESN, infogéreurs, intégrateurs, hébergeurs</b><span>Offre Partenaire en marque blanche, à partir de {{ euros(paliers[-1][2].essentiel) }} HT par client final et par mois.</span></div>
+      <span class="offer-cta">Découvrir l'offre Partenaire →</span>
+    </a>
+  </div>
+</section>
+
+<section class="section alt" id="faq">
+  <div class="wrap narrow">
+    <h2 class="section-title">Questions fréquentes</h2>
+    {% for q, r in faq %}
+    <details class="faq"><summary>{{ q }}</summary><p>{{ r }}</p></details>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="wrap cta-inner">
+    <div><h2>Que voit un attaquant sur vos serveurs ?</h2><p>Réponse sous 48 h, gratuitement, sans engagement.</p></div>
+    <a class="btn btn-big" href="/offres/audit#demande">Demander un audit gratuit</a>
+  </div>
 </section>
 {% endblock %}
