@@ -5,7 +5,8 @@
   <p class="muted">Offre {{ c.offre_effective }}{% if c.partenaire %} via <a href="/admin/clients/{{ c.partenaire_id }}">{{ c.partenaire.nom }}</a>{% endif %}
     · statut {{ c.statut }} · {% if c.abonne %}<span class="ok">scans mensuels actifs</span>{% else %}<span class="ko">pas de scan mensuel (offre ou statut)</span>{% endif %}
     · client depuis le {{ c.cree_le|dt("%d/%m/%Y") }}</p>
-  {% block client_actions %}{% endblock %}
+  <p class="muted">Facturation : {% if c.partenaire_id %}via l'ESN{% else %}{{ euros(total) }} HT / mois{% if c.stripe_abonnement_id %} · Stripe {{ c.abonnement_statut }} ({{ c.periodicite }}){% else %} · pas d'abonnement Stripe{% endif %}{% if c.mois_offert %} · 1er mois offert{% endif %}{% endif %}</p>
+  <form method="post" action="/admin/clients/{{ c.id }}/lien"><button class="link">Envoyer un lien de connexion à l'espace client ({{ c.email }})</button></form>
   <details>
     <summary>Modifier</summary>
     <form method="post" action="/admin/clients/{{ c.id }}" class="grid">
@@ -18,6 +19,7 @@
       <label>Marque du rapport <input name="marque" value="{{ c.marque or '' }}" maxlength="60"></label>
       <label>Serveurs analysés (offres Complet et Continu) <input type="number" min="0" name="serveurs" value="{{ c.serveurs }}"></label>
       <label>Notes internes <input name="notes" value="{{ c.notes }}"></label>
+      <label class="check"><input type="checkbox" name="mois_offert" value="true" {% if c.mois_offert %}checked{% endif %}> 1er mois offert (5 premiers clients)</label>
       <button type="submit">Enregistrer</button>
     </form>
   </details>

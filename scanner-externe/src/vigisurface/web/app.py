@@ -3,15 +3,17 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import admin
+from . import admin, espace, public
 from .common import HERE
 
 app = FastAPI(title="VigiSurface", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 app.include_router(admin.router)
+app.include_router(espace.router)
+app.include_router(public.router)
 
 CSRF_EXEMPT = ("/stripe/webhook",)
 
@@ -38,7 +40,3 @@ async def security(request: Request, call_next):
 def health() -> dict:
     return {"etat": "ok"}
 
-
-@app.get("/")
-def home():
-    return RedirectResponse("/admin", status_code=303)

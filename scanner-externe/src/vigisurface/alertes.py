@@ -41,7 +41,7 @@ def grade_drop(previous: ScanResult | None, current: ScanResult) -> bool:
 
 
 def espace_url(settings: Settings, client: Client | None) -> str | None:
-    return None
+    return f"{settings.base_url}/espace" if client is not None else None
 
 
 def recipient(client: Client) -> str:

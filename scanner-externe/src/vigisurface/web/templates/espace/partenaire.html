@@ -1,0 +1,44 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>{{ me.nom }} · espace partenaire</h2>
+  <p>{{ finals|selectattr("statut", "equalto", "actif")|list|length }} client(s) final(aux) actif(s) · {{ euros(total) }} HT / mois
+    · statut {{ me.statut }}{% if me.abonnement_statut %} (paiement : {{ me.abonnement_statut }}){% endif %}
+    · <a href="/espace/abonnement">Abonnement</a></p>
+  <p class="muted">Prix du palier actuel par client final : Essentiel {{ euros(prices.essentiel) }}, Complet {{ euros(prices.complet) }}, Continu {{ euros(prices.continu) }}. Ajouter ou retirer un client ajuste l'abonnement au prorata.</p>
+  <form method="post" action="/espace/marque" class="row">
+    <label class="inline">Marque sur les rapports et e-mails <input name="marque" value="{{ me.marque or '' }}" maxlength="60" placeholder="Votre ESN"></label>
+    <button type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Clients finaux</h2>
+  <table>
+    <tr><th>Client</th><th>Dernière note</th><th>Niveau</th><th>Statut</th><th></th></tr>
+    {% for f in finals %}
+    {% set l = last.get(f.id) %}
+    <tr>
+      <td><a href="/espace/clients/{{ f.id }}">{{ f.nom }}</a></td>
+      <td>{% if l %}<span class="grade g{{ l.note }}">{{ l.note }}</span> {{ l.cree_le|dt("%d/%m/%Y") }}{% else %}-{% endif %}</td>
+      <td colspan="3">
+        <form method="post" action="/espace/clients/{{ f.id }}" class="row">
+          <select name="niveau">{% for n in NIVEAUX %}<option {% if n == f.niveau %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+          <select name="statut"><option value="actif" {% if f.statut == "actif" %}selected{% endif %}>actif</option><option value="resilie" {% if f.statut != "actif" %}selected{% endif %}>retiré</option></select>
+          <button type="submit">Mettre à jour</button>
+          <a href="/espace/autorisation?client_id={{ f.id }}">Autorisation</a>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="5">Aucun client final.</td></tr>{% endfor %}
+  </table>
+  <h2>Ajouter un client final</h2>
+  <form method="post" action="/espace/clients" class="row">
+    <input name="nom" placeholder="Raison sociale" required maxlength="200">
+    <input type="email" name="email" placeholder="E-mail du client (facultatif)">
+    <select name="niveau">{% for n in NIVEAUX %}<option>{{ n }}</option>{% endfor %}</select>
+    <button type="submit">Ajouter</button>
+  </form>
+  <p class="muted">Les scans d'un client final démarrent après réception de son autorisation signée (modèle dans « Autorisation »).</p>
+</section>
+{% endblock %}

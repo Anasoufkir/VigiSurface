@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block nav %}<a href="/#offres">Offres</a><a href="/#audit">Audit gratuit</a>{% endblock %}
+{% block header %}<a class="btn-outline" href="/espace">Espace client</a>{% endblock %}
+{% block footer %}
+<span>VigiSurface · {{ editeur.nom }}</span><span>{{ editeur.tva }}</span>
+<a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
+{% endblock %}

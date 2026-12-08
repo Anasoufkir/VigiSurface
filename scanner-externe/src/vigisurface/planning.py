@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from .config import Settings
 from .db import session_scope
-from .db.models import Cible, Client, Scan
+from .db.models import Cible, Client, Demande, JetonConnexion, Scan
 from .journal import Journal
 from .scanner import new_scan_id, scan_dir
 
@@ -98,6 +98,8 @@ def purge(settings: Settings, now: datetime | None = None) -> int:
         ids = list(s.scalars(select(Scan.id).where(Scan.cree_le < limit)))
         if ids:
             s.execute(delete(Scan).where(Scan.id.in_(ids)))
+        s.execute(delete(Demande).where(Demande.cree_le < limit))
+        s.execute(delete(JetonConnexion).where(JetonConnexion.expire_le < now - timedelta(days=1)))
     for scan_id in ids:
         shutil.rmtree(scan_dir(settings, scan_id), ignore_errors=True)
     if ids:

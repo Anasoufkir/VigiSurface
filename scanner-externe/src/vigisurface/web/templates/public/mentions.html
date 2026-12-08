@@ -1,0 +1,12 @@
+{% extends "public/_base.html" %}
+{% block title %}Mentions légales · VigiSurface{% endblock %}
+{% block content %}
+<section class="card prose">
+  <h2>Mentions légales</h2>
+  <p><b>Éditeur :</b> {{ editeur.nom }}<br>SIRET : {{ editeur.siret }}<br>Adresse : {{ editeur.adresse }}<br>Contact : {{ editeur.email }}<br>{{ editeur.tva }}</p>
+  <p><b>Directeur de la publication :</b> Anas OUFKIR.</p>
+  <p><b>Hébergeur :</b> {{ editeur.hebergeur }}.</p>
+  <p><b>Nature du service :</b> analyse non intrusive de l'exposition Internet, réalisée uniquement sur les domaines et adresses IP couverts par une autorisation écrite et signée du client. Ce service n'est pas un test d'intrusion.</p>
+  <p><b>Propriété intellectuelle :</b> les contenus de ce site et les rapports produits sont la propriété de l'éditeur, sauf mention contraire ; le client peut librement utiliser ses rapports pour ses besoins internes.</p>
+</section>
+{% endblock %}

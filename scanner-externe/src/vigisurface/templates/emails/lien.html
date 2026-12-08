@@ -1,0 +1,7 @@
+{% extends "_layout.html" %}
+{% block body %}
+<p>Bonjour,</p>
+<p>Voici votre lien de connexion à l'espace client {{ brand }} :</p>
+<p style="margin:22px 0"><a href="{{ url }}" style="background:#E8743B;color:#ffffff;padding:12px 20px;border-radius:5px;text-decoration:none;font-weight:bold">Accéder à mon espace</a></p>
+<p style="color:#6B7685;font-size:13px">Lien valable {{ minutes }} minutes, utilisable une seule fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>
+{% endblock %}

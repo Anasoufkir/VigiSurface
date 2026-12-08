@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Espace client · {{ (me.marque if me and me.est_partenaire and me.marque) or "VigiSurface" }}{% endblock %}
+{% block home %}/espace{% endblock %}
+{% block nav %}{% if me %}
+<a href="/espace">{{ "Mes clients" if me.est_partenaire else "Mon exposition" }}</a>
+{% if not me.partenaire_id %}<a href="/espace/abonnement">Abonnement</a>{% endif %}
+<a href="/espace/autorisation">Autorisation</a>
+{% endif %}{% endblock %}
+{% block header %}{% if me %}<span class="who">{{ me.nom }}</span><form method="post" action="/espace/deconnexion" class="logout"><button>Déconnexion</button></form>{% endif %}{% endblock %}
+{% block footer %}<span>Espace client VigiSurface</span><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a>{% endblock %}

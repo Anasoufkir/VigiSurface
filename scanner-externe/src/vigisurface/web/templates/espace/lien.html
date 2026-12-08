@@ -1,0 +1,10 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h2>Connexion</h2>
+  <form method="post" action="/espace/lien/{{ token }}">
+    <button type="submit">Accéder à mon espace</button>
+  </form>
+  <p class="muted">Le lien ne sert qu'une fois.</p>
+</section>
+{% endblock %}

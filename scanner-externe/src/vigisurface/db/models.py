@@ -28,6 +28,11 @@ class Client(Base):
     statut: Mapped[str] = mapped_column(String(20), default="actif")
     notes: Mapped[str] = mapped_column(Text, default="")
     alertes: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    periodicite: Mapped[str] = mapped_column(String(10), default="mensuel", server_default="mensuel")
+    mois_offert: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    stripe_abonnement_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    abonnement_statut: Mapped[str | None] = mapped_column(String(20))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     partenaire: Mapped["Client | None"] = relationship(remote_side="Client.id", back_populates="clients_finaux")
@@ -155,3 +160,38 @@ class Envoi(Base):
     client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
     scan_id: Mapped[str | None] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), index=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class JetonConnexion(Base):
+    __tablename__ = "jetons_connexion"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    empreinte: Mapped[str] = mapped_column(String(64), unique=True)
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Demande(Base):
+    __tablename__ = "demandes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nom: Mapped[str] = mapped_column(String(200))
+    entreprise: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254))
+    domaine: Mapped[str] = mapped_column(String(253))
+    message: Mapped[str] = mapped_column(Text, default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    statut: Mapped[str] = mapped_column(String(20), default="nouvelle")
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"))
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class EvenementStripe(Base):
+    __tablename__ = "evenements_stripe"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    type: Mapped[str] = mapped_column(String(60))
+    recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

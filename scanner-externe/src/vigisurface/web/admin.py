@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from ..authz import Authorization, DbAuthorizationStore, validate_target
 from ..config import get_settings
 from ..db import session_scope
-from ..db.models import Alerte, Autorisation, Cible, Client, Envoi, Scan
+from ..db.models import Alerte, Autorisation, Cible, Client, Demande, Envoi, Scan
 from ..journal import Journal
 from ..models import Mode
 from ..planning import activate_schedule, new_scan_row
@@ -122,6 +122,8 @@ def _extra_dashboard(s) -> dict:
     return {
         "alertes": s.scalars(select(Alerte).order_by(Alerte.cree_le.desc()).limit(15)).all(),
         "envois": s.scalars(select(Envoi).order_by(Envoi.cree_le.desc()).limit(15)).all(),
+        "demandes": s.scalars(select(Demande).where(Demande.statut == "nouvelle").order_by(Demande.cree_le.desc())
+                              ).all(),
     }
 
 
@@ -243,7 +245,18 @@ def create_client(request: Request, nom: str = Form(...), email: str = Form(...)
 
 
 def after_client_change(s, client: Client) -> None:
-    """Point d'extension (synchronisation de la facturation)."""
+    """Synchronise l'abonnement Stripe (serveurs, clients finaux d'une ESN)."""
+    from .. import facturation
+
+    target = client.partenaire if client.partenaire_id else client
+    if target is None:
+        return
+    s.flush()
+    s.refresh(target)
+    try:
+        facturation.sync_subscription(get_settings(), target)
+    except Exception as exc:  # noqa: BLE001
+        _journal().write("facturation_erreur", client=target.id, erreur=str(exc)[:300])
 
 
 def _client_ctx(s, client: Client) -> dict:
@@ -273,7 +286,11 @@ def client_detail(request: Request, client_id: int):
 
 
 def _extra_client(s, c) -> dict:
+    from .. import facturation
+
     return {
+        "items": facturation.line_items(c) if not c.partenaire_id else [],
+        "total": facturation.monthly_total(c) if not c.partenaire_id else 0, "euros": facturation.euros,
         "alertes": s.scalars(select(Alerte).where(Alerte.client_id == c.id).order_by(Alerte.cree_le.desc())
                              .limit(30)).all(),
         "envois": s.scalars(select(Envoi).where(Envoi.client_id == c.id).order_by(Envoi.cree_le.desc())
@@ -284,7 +301,8 @@ def _extra_client(s, c) -> dict:
 @router.post("/clients/{client_id}")
 def update_client(request: Request, client_id: int, nom: str = Form(...), email: str = Form(...),
                   offre: str = Form(...), niveau: str = Form("essentiel"), statut: str = Form("actif"),
-                  marque: str = Form(""), serveurs: int = Form(0), notes: str = Form("")):
+                  marque: str = Form(""), serveurs: int = Form(0), notes: str = Form(""),
+                  mois_offert: bool = Form(False)):
     require_admin(request)
     if statut not in STATUTS or niveau not in NIVEAUX or (offre not in OFFRES and offre != "final"):
         raise HTTPException(400, "valeur invalide")
@@ -294,9 +312,61 @@ def update_client(request: Request, client_id: int, nom: str = Form(...), email:
         if not c.partenaire_id:
             c.offre = offre
         c.marque, c.serveurs, c.notes = marque.strip()[:60] or None, max(0, serveurs), notes[:4000]
+        c.mois_offert = mois_offert
         _journal().write("client_modifie", client=c.id, offre=c.offre, statut=c.statut, ip=client_ip(request))
         after_client_change(s, c)
     return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/lien")
+def send_login_link(request: Request, client_id: int):
+    require_admin(request)
+    import secrets
+    from datetime import timedelta
+
+    from .. import mail
+    from ..alertes import _send
+    from ..db.models import JetonConnexion
+    from .espace import LINK_MINUTES, _hash
+
+    settings = get_settings()
+    token = secrets.token_urlsafe(32)
+    with session_scope(settings) as s:
+        c = _load_client(s, client_id)
+        s.add(JetonConnexion(client_id=c.id, empreinte=_hash(token), ip=client_ip(request),
+                             expire_le=datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)))
+        brand = c.marque if c.est_partenaire and c.marque else "VigiSurface"
+        to = c.email
+    text, html = mail.render("lien", url=f"{settings.base_url}/espace/lien/{token}", minutes=LINK_MINUTES,
+                             brand=brand)
+    _send(settings, "lien", to, f"[{brand}] Votre lien de connexion", text, html, client_id)
+    return RedirectResponse(f"/admin/clients/{client_id}", status_code=303)
+
+
+@router.post("/demandes/{demande_id}/client")
+def demande_to_client(request: Request, demande_id: int):
+    require_admin(request)
+    with session_scope() as s:
+        d = s.get(Demande, demande_id)
+        if d is None:
+            raise HTTPException(404)
+        c = Client(nom=d.entreprise or d.nom, email=d.email, offre="audit", notes=f"Contact : {d.nom}\n{d.message}")
+        s.add(c)
+        s.flush()
+        d.statut, d.client_id = "convertie", c.id
+        _journal().write("demande_convertie", demande=d.id, client=c.id, ip=client_ip(request))
+        return RedirectResponse(f"/admin/clients/{c.id}", status_code=303)
+
+
+@router.post("/demandes/{demande_id}/classer")
+def demande_close(request: Request, demande_id: int):
+    require_admin(request)
+    with session_scope() as s:
+        d = s.get(Demande, demande_id)
+        if d is None:
+            raise HTTPException(404)
+        d.statut = "classée"
+    return RedirectResponse("/admin", status_code=303)
 
 
 @router.post("/clients/{client_id}/alertes")

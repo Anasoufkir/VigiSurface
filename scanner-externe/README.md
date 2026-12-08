@@ -44,7 +44,7 @@ docker compose logs -f
 grep VS_WEB_TOKEN .env
 ```
 
-Interface : `https://<IP-du-VPS>:4443/admin` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+Administration : `https://<IP-du-VPS>:4443/admin`, site public et espace client : `https://<IP-du-VPS>:4443/` (certificat auto-signé au premier démarrage, dans `data/tls/`).
 
 Mise à jour depuis l'étape 1 (le conteneur `vigisurface` devient `vigisurface-web`, les autorisations YAML sont importées en base au premier démarrage) :
 
@@ -58,7 +58,9 @@ docker compose logs -f web
 
 ## Sécurité du port 4443
 
-Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
+L'espace client impose que 4443 soit joignable par tous. L'administration se limite avec `VS_ADMIN_IPS` (404 pour les autres IP).
+
+Avant l'ouverture aux clients (ou pour un usage administration seul), Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
 
 ```bash
 sudo tee -a /etc/ufw/after.rules > /dev/null <<'R'
@@ -115,6 +117,23 @@ Le scan mensuel d'une cible n'est créé que si le client a une offre payante ac
 - Sans `VS_SMTP_HOST`, les messages sont déposés dans `data/boite-envoi/*.eml` (rien ne part).
 - Chaque envoi est tracé (table `envois` et journal). Une erreur SMTP ne fait pas échouer le scan.
 
+## Site public, espace client et paiement (étape 4)
+
+| Adresse | Contenu |
+| --- | --- |
+| `/` | page d'accueil, offres, formulaire « Audit gratuit » (demandes visibles dans `/admin`) |
+| `/mentions-legales`, `/confidentialite` | pages légales (SIRET, adresse via `.env`) |
+| `/espace` | espace client par lien magique : note, évolution, rapports PDF, alertes, autorisation à imprimer, abonnement |
+| `/espace` (ESN) | clients finaux, niveau par client, marque blanche, facturation par palier |
+| `/stripe/webhook` | événements Stripe (signature vérifiée, chaque événement traité une seule fois) |
+
+- Lien magique : valable 20 minutes, usage unique, ouverture par un bouton (les antivirus de messagerie qui suivent les liens ne le consomment pas). Réponse identique que l'adresse existe ou non. Session de 7 jours.
+- Stripe Checkout en abonnement, prix HT du catalogue (`facturation.py`), annuel = 10 mois. Complet et Continu : 3 serveurs inclus, serveurs en plus facturés. ESN : palier 1-9, 10-29, 30+ selon le nombre de clients finaux actifs ; ajout ou retrait = mise à jour proratisée de l'abonnement. « 1er mois offert » (case dans la fiche client) = 30 jours d'essai.
+- Webhook Stripe à créer dans le tableau de bord Stripe : `https://<domaine>:4443/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`. Stripe exige un certificat valide (Let's Encrypt), pas l'auto-signé.
+- Paiement accepté : offre et statut mis à jour, scans mensuels activés. Impayé : statut suspendu (plus de scan). Résiliation : retour à l'offre Audit.
+- Activer le portail client Stripe (factures, carte, résiliation) dans le tableau de bord Stripe.
+- Port 4443 ouvert à tous pour l'espace client : protéger `/admin` avec `VS_ADMIN_IPS`.
+
 ## Réglages (.env)
 
 | Variable | Rôle |
@@ -136,6 +155,10 @@ Le scan mensuel d'une cible n'est créé que si le client a une offre payante ac
 | VS_SMTP_HOST, VS_SMTP_PORT, VS_SMTP_SECURITE | serveur SMTP (starttls, ssl ou none) |
 | VS_SMTP_USER, VS_SMTP_PASSWORD, VS_SMTP_FROM | compte d'envoi et expéditeur |
 | VS_ADMIN_EMAIL | destinataire des avis d'administration |
+| VS_STRIPE_SECRET_KEY | clé secrète Stripe (sk_test_… puis sk_live_…) ; vide = paiement fermé |
+| VS_STRIPE_WEBHOOK_SECRET | secret de signature du webhook (whsec_…) |
+| VS_EDITEUR_NOM, VS_EDITEUR_SIRET, VS_EDITEUR_ADRESSE, VS_EDITEUR_EMAIL | mentions légales |
+| VS_MENTION_TVA | mention TVA (franchise en base de la micro-entreprise) |
 
 Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 

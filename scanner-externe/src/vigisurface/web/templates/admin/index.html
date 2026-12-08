@@ -1,6 +1,19 @@
 {% extends "admin/_base.html" %}
 {% block content %}
-{% block alerts_top %}{% endblock %}
+{% if demandes %}
+<section class="card">
+  <h2>Demandes d'audit gratuit ({{ demandes|length }})</h2>
+  <table>
+    <tr><th>Date</th><th>Entreprise</th><th>Contact</th><th>Domaine</th><th>Message</th><th></th></tr>
+    {% for d in demandes %}
+    <tr><td>{{ d.cree_le|dt }}</td><td>{{ d.entreprise }}</td><td>{{ d.nom }}<br><span class="muted">{{ d.email }}</span></td><td>{{ d.domaine }}</td>
+      <td class="muted">{{ d.message }}</td>
+      <td class="actions"><form method="post" action="/admin/demandes/{{ d.id }}/client"><button class="link">Créer le client</button></form>
+        <form method="post" action="/admin/demandes/{{ d.id }}/classer"><button class="link">Classer</button></form></td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
 <section class="card">
   <h2>Nouveau scan</h2>
   <form hx-post="/admin/scans" hx-target="#jobs" hx-swap="afterbegin" class="row">
