@@ -136,19 +136,90 @@ class AuthorizationStore:
         return len(kept) != len(items)
 
     def find_for_target(self, target: str, day: date | None = None) -> Authorization:
-        day = day or date.today()
-        target = normalize_host(target)
-        candidates = []
-        for a in self.load():
-            covered = a.covers_ip(target) if is_ip(target) else a.covers_domain(target)
-            if covered:
-                candidates.append(a)
-        if not candidates:
-            raise AuthorizationError(f"aucune autorisation ne couvre {target}")
-        valid = [a for a in candidates if a.is_valid_on(day)]
-        if not valid:
-            refs = ", ".join(a.reference for a in candidates)
-            raise AuthorizationError(
-                f"autorisation(s) {refs} non signée(s) ou hors période pour {target}"
-            )
-        return valid[0]
+        return pick_authorization(self.load(), target, day)
+
+
+def pick_authorization(auths: list[Authorization], target: str, day: date | None = None) -> Authorization:
+    day = day or date.today()
+    target = normalize_host(target)
+    candidates = []
+    for a in auths:
+        covered = a.covers_ip(target) if is_ip(target) else a.covers_domain(target)
+        if covered:
+            candidates.append(a)
+    if not candidates:
+        raise AuthorizationError(f"aucune autorisation ne couvre {target}")
+    valid = [a for a in candidates if a.is_valid_on(day)]
+    if not valid:
+        refs = ", ".join(a.reference for a in candidates)
+        raise AuthorizationError(
+            f"autorisation(s) {refs} non signée(s) ou hors période pour {target}"
+        )
+    return valid[0]
+
+
+class DbAuthorizationStore:
+    """Autorisations en base. Une révocation est conservée (preuve), jamais effacée."""
+
+    def __init__(self, settings, client_id: int | None = None):
+        self.settings = settings
+        self.client_id = client_id
+
+    @staticmethod
+    def to_model(row) -> Authorization:
+        return Authorization(reference=row.reference, client=row.client_nom, domaines=row.domaines or [],
+                             ips=row.ips or [], debut=row.debut, fin=row.fin, signee=row.signee,
+                             document=row.document or "")
+
+    def rows(self, include_revoked: bool = False):
+        from sqlalchemy import or_, select
+
+        from .db import session_scope
+        from .db.models import Autorisation
+
+        with session_scope(self.settings) as s:
+            q = select(Autorisation).order_by(Autorisation.reference)
+            if not include_revoked:
+                q = q.where(Autorisation.revoquee_le.is_(None))
+            if self.client_id is not None:
+                q = q.where(or_(Autorisation.client_id == self.client_id, Autorisation.client_id.is_(None)))
+            return list(s.scalars(q))
+
+    def load(self) -> list[Authorization]:
+        return [self.to_model(r) for r in self.rows()]
+
+    def add(self, auth: Authorization, client_id: int | None = None) -> None:
+        from sqlalchemy import select
+
+        from .db import session_scope
+        from .db.models import Autorisation
+
+        with session_scope(self.settings) as s:
+            row = s.scalar(select(Autorisation).where(Autorisation.reference == auth.reference))
+            if row is None:
+                row = Autorisation(reference=auth.reference)
+                s.add(row)
+            row.client_id = client_id if client_id is not None else self.client_id
+            row.client_nom = auth.client
+            row.domaines, row.ips = auth.domaines, auth.ips
+            row.debut, row.fin, row.signee, row.document = auth.debut, auth.fin, auth.signee, auth.document
+            row.revoquee_le = None
+
+    def remove(self, reference: str) -> bool:
+        from datetime import datetime, timezone
+
+        from sqlalchemy import select
+
+        from .db import session_scope
+        from .db.models import Autorisation
+
+        with session_scope(self.settings) as s:
+            row = s.scalar(select(Autorisation).where(Autorisation.reference == reference.upper(),
+                                                      Autorisation.revoquee_le.is_(None)))
+            if row is None:
+                return False
+            row.revoquee_le = datetime.now(timezone.utc)
+            return True
+
+    def find_for_target(self, target: str, day: date | None = None) -> Authorization:
+        return pick_authorization(self.load(), target, day)

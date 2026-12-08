@@ -1,0 +1,6 @@
+<table class="small">
+  {% for e in journal %}
+  <tr><td>{{ e.horodatage[:19].replace("T", " ") }}</td><td>{{ e.evenement }}</td>
+    <td>{{ e.cible or e.reference or e.client or e.ip or "" }}</td><td>{{ e.autorisation or e.motif or e.note or e.offre or "" }}</td></tr>
+  {% else %}<tr><td>Journal vide.</td></tr>{% endfor %}
+</table>

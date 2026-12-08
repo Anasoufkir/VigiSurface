@@ -1,0 +1,32 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Clients</h2>
+  <table>
+    <tr><th>Nom</th><th>E-mail</th><th>Offre</th><th>Partenaire</th><th>Statut</th><th>Dernier scan</th></tr>
+    {% for c in clients %}
+    <tr>
+      <td><a href="/admin/clients/{{ c.id }}">{{ c.nom }}</a></td><td>{{ c.email }}</td>
+      <td>{{ c.offre_effective }}{% if c.est_partenaire %} ({{ c.clients_finaux|length }} client(s) final(aux)){% endif %}</td>
+      <td>{{ c.partenaire.nom if c.partenaire else "" }}</td>
+      <td>{{ c.statut }}</td><td>{{ last.get(c.id)|dt if last.get(c.id) else "-" }}</td>
+    </tr>
+    {% else %}<tr><td colspan="6">Aucun client.</td></tr>{% endfor %}
+  </table>
+</section>
+<section class="card">
+  <h2>Nouveau client</h2>
+  <form method="post" action="/admin/clients" class="grid">
+    <label>Nom (raison sociale) <input name="nom" required></label>
+    <label>E-mail du contact (rapports, lien de connexion) <input type="email" name="email" required></label>
+    <label>Offre
+      <select name="offre">{% for o in OFFRES %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></label>
+    <label>Client final de l'ESN
+      <select name="partenaire_id"><option value="0">Aucune (client direct)</option>
+        {% for p in partenaires %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></label>
+    <label>Niveau (client final ESN) <select name="niveau">{% for n in NIVEAUX %}<option>{{ n }}</option>{% endfor %}</select></label>
+    <label>Marque du rapport (ESN : marque blanche) <input name="marque" maxlength="60"></label>
+    <button type="submit">Créer</button>
+  </form>
+</section>
+{% endblock %}

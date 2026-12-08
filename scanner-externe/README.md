@@ -1,8 +1,23 @@
-# VigiSurface – scanner d'exposition (étape 1)
+# VigiSurface – plateforme
 
-Version V01 – 07/12/2026 – Anas OUFKIR
+Version V03 – 08/12/2026 – Anas OUFKIR
 
-Scan externe non intrusif, note de A à F et rapport PDF de 2 pages pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
+Scan externe non intrusif, note de A à F et rapport PDF pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
+
+## Architecture (Docker Compose)
+
+| Service | Rôle |
+| --- | --- |
+| web | interface HTTPS 4443 (administration `/admin`), migrations Alembic au démarrage |
+| worker | exécute les scans de la file Redis, un à la fois (VPS partagé, débit nmap limité) |
+| planificateur | crée les scans mensuels dans la fenêtre `VS_FENETRE_SCAN` (01:00-06:00 par défaut, hors montage vidéo), purge RGPD quotidienne |
+| db | PostgreSQL 16 (clients, cibles, autorisations, historique des scans) |
+| redis | file d'attente des scans (RQ) |
+| sauvegarde | dump PostgreSQL + archive de `data/` chaque jour dans `./sauvegardes` (14 jours) |
+| prometheus | métriques et règles d'alerte, `127.0.0.1:9090` (tunnel SSH) |
+| node-exporter | disque, mémoire et CPU du VPS |
+
+Le journal légal reste un fichier ajout seul : `data/journal.jsonl`. Une autorisation révoquée est conservée en base (date de révocation), jamais effacée.
 
 ## Ce que fait l'outil
 
@@ -24,18 +39,32 @@ sudo chown -R $USER:$USER /opt/vigisurface
 cd /opt/vigisurface/scanner-externe
 cp .env.example .env
 sed -i "s/^VS_WEB_TOKEN=.*/VS_WEB_TOKEN=$(openssl rand -hex 24)/" .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
 sed -i "s/^VS_SOURCE_IP=.*/VS_SOURCE_IP=$(curl -4 -s ifconfig.me)/" .env
-mkdir -p data && sudo chown 10001:10001 data
+mkdir -p data sauvegardes && sudo chown 10001:10001 data
 docker compose up -d --build
 docker compose logs -f
 grep VS_WEB_TOKEN .env
 ```
 
-Interface : `https://<IP-du-VPS>:4443` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+Administration : `https://<IP-du-VPS>:4443/admin`, site public et espace client : `https://<IP-du-VPS>:4443/` (certificat auto-signé au premier démarrage, dans `data/tls/`).
+
+Mise à jour depuis l'étape 1 (le conteneur `vigisurface` devient `vigisurface-web`, les autorisations YAML sont importées en base au premier démarrage) :
+
+```bash
+cd /opt/vigisurface && git pull
+cd scanner-externe
+grep -q '^POSTGRES_PASSWORD=' .env || echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+mkdir -p sauvegardes
+docker compose up -d --build --remove-orphans
+docker compose logs -f web
+```
 
 ## Sécurité du port 4443
 
-Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
+L'espace client impose que 4443 soit joignable par tous. L'administration se limite avec `VS_ADMIN_IPS` (404 pour les autres IP).
+
+Avant l'ouverture aux clients (ou pour un usage administration seul), Docker publie ses ports en contournant ufw. Pour limiter l'accès à votre IP :
 
 ```bash
 sudo tee -a /etc/ufw/after.rules > /dev/null <<'R'
@@ -64,17 +93,77 @@ Certificat Let's Encrypt existant (Caddy, certbot) : copier `cert.pem` et `key.p
 ## Utilisation en ligne de commande
 
 ```bash
-docker compose exec vigisurface vigisurface autorisation ajouter --reference AUT-2026-001 --client "Exemple SARL" -d exemple.fr -d www.exemple.fr -i 203.0.113.10 --debut 2026-12-10 --fin 2027-12-09 --signee --document autorisations/AUT-2026-001.pdf
-docker compose exec vigisurface vigisurface autorisation lister
-docker compose exec vigisurface vigisurface scan exemple.fr --mode passif
-docker compose exec vigisurface vigisurface scan exemple.fr --mode actif
-docker compose exec vigisurface vigisurface scan exemple.fr --mode actif --marque "ESN Partenaire"
-docker compose exec vigisurface vigisurface rapport <scan_id>
-docker compose exec vigisurface vigisurface journal -n 50
-docker compose exec vigisurface vigisurface autorisation supprimer AUT-2026-001
+docker compose exec web vigisurface client ajouter --nom "Exemple SARL" --email dirigeant@exemple.fr --offre essentiel
+docker compose exec web vigisurface client lister
+docker compose exec web vigisurface autorisation ajouter --reference AUT-2026-001 --client "Exemple SARL" --client-id 1 -d exemple.fr -d www.exemple.fr -i 203.0.113.10 --debut 2026-12-10 --fin 2027-12-09 --signee --document autorisations/AUT-2026-001.pdf
+docker compose exec web vigisurface cible ajouter --client-id 1 --valeur exemple.fr --mode actif --jour 5
+docker compose exec web vigisurface autorisation lister
+docker compose exec web vigisurface scan exemple.fr --mode passif
+docker compose exec web vigisurface scan exemple.fr --mode actif
+docker compose exec web vigisurface scan exemple.fr --mode actif --marque "ESN Partenaire"
+docker compose exec web vigisurface scan exemple.fr --mode actif --client-id 1
+docker compose exec web vigisurface rapport <scan_id>
+docker compose exec planificateur vigisurface planificateur --une-fois
+docker compose exec web vigisurface journal -n 50
+docker compose exec web vigisurface autorisation supprimer AUT-2026-001
 ```
 
-Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe technique, `--sans-annexe` pour la retirer) et `resultat.json`.
+Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe technique) et `resultat.json`, copie du résultat en base (historique, évolution de la note).
+
+Le scan mensuel d'une cible n'est créé que si le client a une offre payante active (Essentiel, Complet, Continu, ou client final d'un partenaire actif). Le scan actif reste refusé sans autorisation signée et valide du client.
+
+## Alertes et envois (étape 3)
+
+- Après chaque scan terminé d'un client Essentiel, Complet ou Continu (ou client final d'un partenaire) : alerte par e-mail pour chaque nouveau point critique certain (gravité critique, faille KEV, ou faille élevée confirmée) absent du scan précédent, et pour une note qui baisse de 2 lettres ou passe à D-F.
+- Scan planifié : rapport PDF envoyé automatiquement. Scan manuel : bouton « Envoyer le rapport » sur la page du scan.
+- Client final d'une ESN : alertes et rapports envoyés à l'ESN, à sa marque.
+- Administrateur (`VS_ADMIN_EMAIL`) : scan planifié refusé (autorisation absente ou expirée), autorisations qui expirent dans 30 jours.
+- Sans `VS_SMTP_HOST`, les messages sont déposés dans `data/boite-envoi/*.eml` (rien ne part).
+- Chaque envoi est tracé (table `envois` et journal). Une erreur SMTP ne fait pas échouer le scan.
+
+## Site public, espace client et paiement (étape 4)
+
+| Adresse | Contenu |
+| --- | --- |
+| `/` | page d'accueil, offres, formulaire « Audit gratuit » (demandes visibles dans `/admin`) |
+| `/mentions-legales`, `/confidentialite` | pages légales (SIRET, adresse via `.env`) |
+| `/espace` | espace client par lien magique : note, évolution, rapports PDF, alertes, autorisation à imprimer, abonnement |
+| `/espace` (ESN) | clients finaux, niveau par client, marque blanche, facturation par palier |
+| `/stripe/webhook` | événements Stripe (signature vérifiée, chaque événement traité une seule fois) |
+
+- Lien magique : valable 20 minutes, usage unique, ouverture par un bouton (les antivirus de messagerie qui suivent les liens ne le consomment pas). Réponse identique que l'adresse existe ou non. Session de 7 jours.
+- Stripe Checkout en abonnement, prix HT du catalogue (`facturation.py`), annuel = 10 mois. Complet et Continu : 3 serveurs inclus, serveurs en plus facturés. ESN : palier 1-9, 10-29, 30+ selon le nombre de clients finaux actifs ; ajout ou retrait = mise à jour proratisée de l'abonnement. « 1er mois offert » (case dans la fiche client) = 30 jours d'essai.
+- Webhook Stripe à créer dans le tableau de bord Stripe : `https://<domaine>:4443/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`. Stripe exige un certificat valide (Let's Encrypt), pas l'auto-signé.
+- Paiement accepté : offre et statut mis à jour, scans mensuels activés. Impayé : statut suspendu (plus de scan). Résiliation : retour à l'offre Audit.
+- Activer le portail client Stripe (factures, carte, résiliation) dans le tableau de bord Stripe.
+- Port 4443 ouvert à tous pour l'espace client : protéger `/admin` avec `VS_ADMIN_IPS`.
+
+## Exploitation (étape 5)
+
+Prometheus (accès par tunnel) :
+
+```bash
+ssh -L 9090:127.0.0.1:9090 <utilisateur>@<IP-du-VPS>
+```
+
+Puis `http://localhost:9090/alerts`. Règles dans `monitoring/alertes.yml` : interface ou base injoignable, planificateur arrêté, file bloquée, scans en retard ou en erreur, e-mails en erreur, sauvegarde de plus de 36 h, autorisations à renouveler, disque sous 15 %, mémoire sous 10 %. Pas d'Alertmanager : les alertes se lisent dans Prometheus (les avis métier partent déjà par e-mail).
+
+Le jeton de `/metrics` est généré au premier démarrage dans `data/jeton-metriques` (ou fixé par `VS_METRICS_TOKEN`).
+
+Sauvegardes :
+
+```bash
+docker compose exec sauvegarde /scripts/sauvegarde.sh maintenant
+ls -lh sauvegardes/
+docker compose stop web worker planificateur
+docker compose run --rm sauvegarde /scripts/restaurer.sh /sauvegardes/vigisurface-AAAAMMJJ-HHMM.dump
+tar -xzf sauvegardes/donnees-AAAAMMJJ-HHMM.tar.gz -C /tmp/restauration
+docker compose start web worker planificateur
+```
+
+Les sauvegardes restent sur le VPS : copier `sauvegardes/` ailleurs (autre serveur, stockage objet) en plus de la sauvegarde automatique OVH.
+
+GitLab CI (`.gitlab-ci.yml` à la racine) : ruff, pytest sur PostgreSQL 16, image poussée dans le registre GitLab, Trivy (échec sur faille critique corrigeable), déploiement manuel par SSH. Variables à créer dans GitLab : `SSH_CLE_PRIVEE` (type fichier), `SSH_KNOWN_HOSTS`, `DEPLOY_USER`, `DEPLOY_HOST`, `VS_BASE_URL`. Le dépôt étant sur GitHub, connecter GitLab en « CI/CD for external repository » ou en miroir.
 
 ## Réglages (.env)
 
@@ -88,6 +177,22 @@ Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe tech
 | VS_OFFLINE | 1 = aucune base externe (tests) |
 | VS_BIND | 0.0.0.0 ou 127.0.0.1 |
 | VS_PORT | port publié sur l'hôte (4443, ou 8443 derrière nginx) |
+| POSTGRES_PASSWORD | mot de passe PostgreSQL |
+| VS_BASE_URL | adresse publique (liens dans les e-mails) |
+| VS_FENETRE_SCAN | plage horaire des scans planifiés, heure locale (01:00-06:00) |
+| VS_FUSEAU | fuseau horaire (Europe/Paris) |
+| VS_RETENTION_MOIS | conservation des scans (24 mois, RGPD) |
+| VS_ADMIN_IPS | IP ou plages autorisées sur `/admin` (vide = toutes, jeton requis) |
+| VS_SMTP_HOST, VS_SMTP_PORT, VS_SMTP_SECURITE | serveur SMTP (starttls, ssl ou none) |
+| VS_SMTP_USER, VS_SMTP_PASSWORD, VS_SMTP_FROM | compte d'envoi et expéditeur |
+| VS_ADMIN_EMAIL | destinataire des avis d'administration |
+| VS_STRIPE_SECRET_KEY | clé secrète Stripe (sk_test_… puis sk_live_…) ; vide = paiement fermé |
+| VS_STRIPE_WEBHOOK_SECRET | secret de signature du webhook (whsec_…) |
+| VS_EDITEUR_NOM, VS_EDITEUR_SIRET, VS_EDITEUR_ADRESSE, VS_EDITEUR_EMAIL | mentions légales |
+| VS_MENTION_TVA | mention TVA (franchise en base de la micro-entreprise) |
+| VS_METRICS_TOKEN | jeton de `/metrics` (vide = généré dans `data/jeton-metriques`) |
+| VS_SAUVEGARDE_HEURE_UTC | heure de la sauvegarde quotidienne (6 UTC, après la fenêtre de scan) |
+| VS_SAUVEGARDE_RETENTION_JOURS | conservation locale des sauvegardes (14 jours) |
 
 Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 
@@ -101,7 +206,11 @@ Seuls les constats certains comptent. Pénalités : critique 40, élevée 20, mo
 uv venv -p 3.12 .venv && . .venv/bin/activate
 uv pip install -e ".[dev]"
 pytest -q
+VS_TEST_DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/vs_test" pytest -q
+alembic revision --autogenerate -m "description"
 ```
+
+Sans `VS_DATABASE_URL`, la base est un fichier SQLite dans `data/` (développement uniquement).
 
 ## Limites connues
 
@@ -109,4 +218,3 @@ pytest -q
 - Correspondance des failles par CPE nmap : faux positifs possibles, d'où le statut « À vérifier » pour les versions de distribution.
 - OSV n'est pas utilisé pour le scan externe ; il servira à l'analyse interne (offre Complet), où les versions de paquets sont exactes.
 - DKIM : seuls les sélecteurs courants sont testés.
-- Pas de base de données ni de planification (étapes 2 et suivantes).

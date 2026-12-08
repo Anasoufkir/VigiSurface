@@ -1,0 +1,72 @@
+groups:
+  - name: vigisurface
+    rules:
+      - alert: VigiSurfaceInjoignable
+        expr: up{job="vigisurface"} == 0
+        for: 5m
+        labels: {severite: critique}
+        annotations: {resume: "L'interface web 4443 ne répond plus"}
+
+      - alert: BaseInjoignable
+        expr: vigisurface_base_ok == 0
+        for: 5m
+        labels: {severite: critique}
+        annotations: {resume: "PostgreSQL ne répond plus"}
+
+      - alert: PlanificateurArrete
+        expr: time() - vigisurface_planificateur_battement_timestamp_seconds > 900
+        for: 5m
+        labels: {severite: critique}
+        annotations: {resume: "Le planificateur n'a pas tourné depuis 15 minutes"}
+
+      - alert: RedisInjoignable
+        expr: vigisurface_file_attente == -1
+        for: 5m
+        labels: {severite: critique}
+        annotations: {resume: "File Redis injoignable : aucun scan ne part"}
+
+      - alert: FileBloquee
+        expr: vigisurface_file_attente > 5
+        for: 3h
+        labels: {severite: avertissement}
+        annotations: {resume: "Plus de 5 scans en attente depuis 3 h (worker arrêté ?)"}
+
+      - alert: ScansEnRetard
+        expr: vigisurface_cibles_en_retard > 0
+        for: 6h
+        labels: {severite: avertissement}
+        annotations: {resume: "{{ $value }} cible(s) abonnée(s) non scannée(s) depuis plus de 2 jours"}
+
+      - alert: ScansEnErreur
+        expr: vigisurface_scans_24h{statut="erreur"} > 0
+        labels: {severite: avertissement}
+        annotations: {resume: "{{ $value }} scan(s) en erreur sur 24 h"}
+
+      - alert: EnvoisEnErreur
+        expr: vigisurface_envois_erreurs_24h > 0
+        labels: {severite: avertissement}
+        annotations: {resume: "{{ $value }} e-mail(s) en erreur sur 24 h (SMTP)"}
+
+      - alert: SauvegardeAncienne
+        expr: time() - vigisurface_sauvegarde_derniere_timestamp_seconds > 36 * 3600
+        for: 30m
+        labels: {severite: critique}
+        annotations: {resume: "Aucune sauvegarde PostgreSQL depuis plus de 36 h"}
+
+      - alert: AutorisationsAExpirer
+        expr: vigisurface_autorisations_expirant_30j > 0
+        for: 1h
+        labels: {severite: info}
+        annotations: {resume: "{{ $value }} autorisation(s) expirent sous 30 jours"}
+
+      - alert: DisquePlein
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"} < 0.15
+        for: 15m
+        labels: {severite: critique}
+        annotations: {resume: "Moins de 15 % d'espace disque libre sur le VPS"}
+
+      - alert: MemoireFaible
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 15m
+        labels: {severite: avertissement}
+        annotations: {resume: "Moins de 10 % de mémoire disponible (montage vidéo en cours ?)"}

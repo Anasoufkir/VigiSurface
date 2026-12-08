@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vigisurface"
-version = "0.1.0"
+version = "1.0.0"
 description = "Scanner d'exposition Internet non intrusif et rapport dirigeant"
 requires-python = ">=3.12"
 authors = [{ name = "Anas OUFKIR" }]
@@ -19,6 +19,14 @@ dependencies = [
   "fastapi>=0.111",
   "uvicorn>=0.30",
   "python-multipart>=0.0.9",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+  "psycopg[binary]>=3.1",
+  "redis>=5.0",
+  "rq>=1.16",
+  "tzdata>=2024.1",
+  "stripe>=12",
+  "prometheus-client>=0.20",
 ]
 
 [project.optional-dependencies]
@@ -31,7 +39,7 @@ vigisurface = "vigisurface.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vigisurface = ["templates/*", "web/templates/*", "web/static/*"]
+vigisurface = ["templates/*", "templates/emails/*", "web/templates/*", "web/templates/*/*", "web/static/*", "migrations/*", "migrations/versions/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

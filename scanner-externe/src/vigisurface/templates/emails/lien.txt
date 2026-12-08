@@ -1,0 +1,9 @@
+Bonjour,
+
+Voici votre lien de connexion à l'espace client {{ brand }} :
+
+{{ url }}
+
+Il est valable {{ minutes }} minutes et ne sert qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
+
+{{ brand }}

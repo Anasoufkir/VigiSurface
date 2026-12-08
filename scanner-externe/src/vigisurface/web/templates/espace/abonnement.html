@@ -1,0 +1,49 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Abonnement</h2>
+  {% if paiement == "ok" %}<p class="ok-box">Paiement enregistré. L'abonnement s'active dès confirmation de Stripe (quelques secondes).</p>{% endif %}
+  {% if paiement == "annule" %}<p class="muted">Paiement annulé, rien n'a été facturé.</p>{% endif %}
+  {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
+  <p>Offre actuelle : <b>{{ me.offre }}</b> · statut {{ me.statut }}{% if me.abonnement_statut %} · paiement {{ me.abonnement_statut }}{% endif %}{% if me.stripe_abonnement_id %} · {{ me.periodicite }}{% endif %}</p>
+  {% if items %}
+  <table class="small">
+    {% for code, label, unit, qty in items %}<tr><td>{{ label }}</td><td>{{ qty }} × {{ euros(unit) }}</td><td>{{ euros(unit * qty) }} HT / mois</td></tr>{% endfor %}
+    <tr><td colspan="2"><b>Total</b></td><td><b>{{ euros(total) }} HT / mois</b></td></tr>
+  </table>
+  {% endif %}
+  {% if me.stripe_customer_id %}
+  <form method="post" action="/espace/facturation"><button type="submit">Gérer ma facturation (factures, carte, résiliation)</button></form>
+  {% endif %}
+</section>
+
+{% if not me.stripe_abonnement_id %}
+{% if not configured %}<section class="card"><p class="muted">Le paiement en ligne n'est pas encore ouvert. Pour souscrire, répondez au dernier e-mail reçu ou écrivez-nous.</p></section>
+{% elif me.est_partenaire %}
+<section class="card">
+  <h2>Activer l'offre Partenaire</h2>
+  <form method="post" action="/espace/abonnement" class="row">
+    <input type="hidden" name="offre" value="partenaire">
+    <select name="periodicite"><option value="mensuel">Mensuel</option><option value="annuel">Annuel (2 mois offerts)</option></select>
+    <button type="submit">Payer avec Stripe</button>
+  </form>
+</section>
+{% else %}
+<section class="offres">
+  {% for o in offers %}
+  <div class="card offre {% if o.code == me.offre %}mise-en-avant{% endif %}">
+    <h3>{{ o.nom }}</h3>
+    <p class="prix">{{ euros(o.prix) }} <small>HT / mois</small></p>
+    <ul>{% for p in o.points %}<li>{{ p }}</li>{% endfor %}</ul>
+    <form method="post" action="/espace/abonnement">
+      <input type="hidden" name="offre" value="{{ o.code }}">
+      <select name="periodicite"><option value="mensuel">Mensuel</option><option value="annuel">Annuel : {{ euros(o.prix * ANNUAL) }} HT (2 mois offerts)</option></select>
+      <button type="submit">Souscrire</button>
+    </form>
+  </div>
+  {% endfor %}
+</section>
+{% if me.mois_offert %}<p class="muted">Votre premier mois est offert : aucun prélèvement avant 30 jours.</p>{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

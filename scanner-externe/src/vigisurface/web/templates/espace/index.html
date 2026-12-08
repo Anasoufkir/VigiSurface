@@ -1,0 +1,49 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+{% set last = scans[0] if scans else none %}
+<section class="card">
+  {% if partner_view %}<p><a href="/espace">← Mes clients</a></p>{% endif %}
+  <div class="hero">
+    {% if last %}<span class="grade big g{{ last.note }}">{{ last.note }}</span>{% endif %}
+    <div>
+      <h2>{{ c.nom }}</h2>
+      {% if last %}<p>Dernière note : <b>{{ last.note }}</b> ({{ last.score }}/100) le {{ last.cree_le|dt("%d/%m/%Y") }} sur {{ last.cible }}.
+        <a href="/espace/scans/{{ last.id }}">Détail</a> · <a href="/espace/scans/{{ last.id }}/rapport.pdf">Rapport PDF</a></p>
+      {% else %}<p>Aucun rapport pour l'instant. Le premier scan a lieu après réception de l'autorisation signée.</p>{% endif %}
+      <p class="muted">Offre {{ c.offre_effective }}{% if not c.abonne %} · surveillance mensuelle inactive{% endif %}</p>
+    </div>
+  </div>
+</section>
+
+{% if trend %}<section class="card"><h2>Évolution de la note</h2><div class="trend">{{ trend|safe }}</div></section>{% endif %}
+
+<section class="card">
+  <h2>Cibles surveillées</h2>
+  <table>
+    <tr><th>Cible</th><th>Fréquence</th><th>Prochain scan</th></tr>
+    {% for t in cibles %}<tr><td>{{ t.valeur }}</td><td>{{ "mensuelle" if t.mensuel else "ponctuelle" }}</td><td>{{ t.prochain_scan|dt("%d/%m/%Y") if t.prochain_scan and c.abonne else "-" }}</td></tr>
+    {% else %}<tr><td colspan="3">Aucune cible enregistrée. <a href="/espace/autorisation{% if partner_view %}?client_id={{ c.id }}{% endif %}">Préparer l'autorisation</a>.</td></tr>{% endfor %}
+  </table>
+</section>
+
+{% if alertes %}
+<section class="card">
+  <h2>Alertes</h2>
+  <table>
+    {% for a in alertes %}<tr><td>{{ a.cree_le|dt("%d/%m/%Y") }}</td><td>{% if a.gravite in SEV_KEYS %}<span class="tag {{ a.gravite }}">{{ SEV_LABEL_STR[a.gravite] }}</span>{% endif %}</td><td>{{ a.titre }}</td><td><a href="/espace/scans/{{ a.scan_id }}">Voir</a></td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Historique des rapports</h2>
+  <table>
+    <tr><th>Date</th><th>Cible</th><th>Note</th><th>Points certains</th><th></th></tr>
+    {% for s in scans %}
+    <tr><td>{{ s.cree_le|dt("%d/%m/%Y") }}</td><td><a href="/espace/scans/{{ s.id }}">{{ s.cible }}</a></td>
+      <td><span class="grade g{{ s.note }}">{{ s.note }}</span> {{ s.score }}/100</td><td>{{ s.constats }}</td>
+      <td><a href="/espace/scans/{{ s.id }}/rapport.pdf">PDF</a></td></tr>
+    {% else %}<tr><td colspan="5">Aucun rapport.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

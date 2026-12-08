@@ -1,0 +1,29 @@
+{% extends "public/_base.html" %}
+{% block title %}Confidentialité · VigiSurface{% endblock %}
+{% block content %}
+<section class="card prose">
+  <h2>Politique de confidentialité</h2>
+  <p><b>Responsable du traitement :</b> {{ editeur.nom }}, {{ editeur.email }}.</p>
+  <h3>Données traitées</h3>
+  <ul>
+    <li>Coordonnées des contacts : nom, entreprise, adresse e-mail.</li>
+    <li>Données techniques des systèmes analysés : domaines, adresses IP, services, versions, résultats d'analyse.</li>
+    <li>Journal des analyses et des connexions : date, périmètre, adresse IP source, référence de l'autorisation.</li>
+    <li>Facturation : gérée par Stripe ; aucune donnée de carte n'est stockée par VigiSurface.</li>
+  </ul>
+  <h3>Finalités et bases légales</h3>
+  <ul>
+    <li>Réaliser les analyses et produire les rapports : exécution du contrat ou de l'autorisation signée.</li>
+    <li>Répondre à une demande d'audit gratuit : consentement.</li>
+    <li>Prouver le cadre légal de chaque analyse (journal) : intérêt légitime et obligation de preuve.</li>
+  </ul>
+  <h3>Durée de conservation</h3>
+  <p>Résultats d'analyse et rapports : {{ retention }} mois maximum, puis suppression automatique. Demandes d'audit sans suite : {{ retention }} mois maximum.</p>
+  <h3>Destinataires</h3>
+  <p>Le client uniquement, ou son prestataire partenaire (ESN) lorsqu'il souscrit par son intermédiaire. Sous-traitants : OVH (hébergement, France), Stripe (paiement), le fournisseur d'e-mail d'envoi.</p>
+  <h3>Vos droits</h3>
+  <p>Accès, rectification, effacement, limitation, opposition et portabilité : écrire à {{ editeur.email }}. Réclamation possible auprès de la CNIL (cnil.fr).</p>
+  <h3>Cookies</h3>
+  <p>Uniquement un cookie de session, strictement nécessaire, posé à la connexion à l'espace client ou à l'administration. Aucun cookie de mesure d'audience ni publicitaire.</p>
+</section>
+{% endblock %}

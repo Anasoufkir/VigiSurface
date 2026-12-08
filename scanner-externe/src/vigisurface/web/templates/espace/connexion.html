@@ -1,0 +1,16 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h2>Espace client</h2>
+  {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
+  {% if envoye %}
+  <p class="ok-box">Si cette adresse correspond à un compte, un lien de connexion vient d'être envoyé. Il est valable 20 minutes.</p>
+  {% else %}
+  <p class="muted">Pas de mot de passe : saisissez votre adresse e-mail, vous recevez un lien de connexion.</p>
+  <form method="post" action="/espace/connexion">
+    <label>Adresse e-mail <input type="email" name="email" required autofocus autocomplete="email"></label>
+    <button type="submit">Recevoir mon lien</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

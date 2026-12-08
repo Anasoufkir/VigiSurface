@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block home %}/admin{% endblock %}
+{% block nav %}
+<a href="/admin">Tableau de bord</a>
+<a href="/admin/clients">Clients</a>
+<a href="/admin/autorisations">Autorisations</a>
+{% block nav_extra %}{% endblock %}
+<a href="/admin/journal">Journal</a>
+{% endblock %}
+{% block header %}<form method="post" action="/admin/deconnexion" class="logout"><button>Déconnexion</button></form>{% endblock %}

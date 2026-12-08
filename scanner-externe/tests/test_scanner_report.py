@@ -4,7 +4,7 @@ import pytest
 
 from vigisurface import scanner
 from vigisurface.checks import ports
-from vigisurface.models import Mode, Service
+from vigisurface.models import Mode
 from vigisurface.report import render_html, write_pdf
 from vigisurface.vulns import VulnDb
 

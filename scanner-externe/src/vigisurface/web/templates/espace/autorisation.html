@@ -1,0 +1,34 @@
+{% extends "espace/_base.html" %}
+{% block content %}
+<section class="card prose printable">
+  <p class="muted noprint">Imprimez cette page (ou enregistrez-la en PDF), complétez, signez et renvoyez-la par e-mail. Aucune analyse active n'a lieu sans ce document.</p>
+  <h2>Autorisation d'audit d'exposition externe · {{ (me.marque if me.est_partenaire and me.marque) or "VigiSurface" }}</h2>
+  <p>Référence : AUT-{{ now().year }}-____ (attribuée à réception)</p>
+  <p><b>Le client :</b> {{ c.nom }}, [adresse], SIRET [numéro], représenté par [nom, fonction], ayant autorité sur les systèmes listés ci-dessous.</p>
+  <p><b>Le prestataire :</b> Anas OUFKIR, VigiSurface{% if c.partenaire %}, pour le compte de {{ c.partenaire.nom }}{% endif %}.</p>
+  <h3>Objet</h3>
+  <p>Le client autorise le prestataire à réaliser une analyse de sécurité <b>non intrusive</b> de ses systèmes exposés sur Internet, dans le périmètre et la période ci-dessous.</p>
+  <h3>Périmètre autorisé</h3>
+  <table>
+    <tr><th>Type</th><th>Valeur</th></tr>
+    {% for t in cibles %}<tr><td>{{ "Adresse IP" if t.valeur[0].isdigit() or ":" in t.valeur else "Domaine" }}</td><td>{{ t.valeur }}</td></tr>{% endfor %}
+    {% for i in range(4) %}<tr><td>Domaine / Adresse IP</td><td>&nbsp;</td></tr>{% endfor %}
+  </table>
+  <p>Niveau de service : {{ offre.nom if offre else c.offre_effective }}</p>
+  <h3>Origine des analyses</h3>
+  <p>Les analyses partent uniquement de l'adresse IP source <b>{{ settings.source_ip }}</b>{% if settings.source_host %} (nom d'hôte {{ settings.source_host }}){% endif %}. Tout changement est annoncé par écrit avant l'analyse suivante.</p>
+  <h3>Période</h3>
+  <p>Du ____/____/______ au ____/____/______, renouvelable avec l'abonnement.</p>
+  <h3>Nature des tests</h3>
+  <ul>
+    <li>Autorisé : détection des ports et services, lecture des versions annoncées, tests TLS, lecture des en-têtes HTTP, requêtes DNS, vérification SPF, DKIM et DMARC.</li>
+    <li>Interdit : exploitation de failles, tentative de connexion ou de mot de passe, test d'injection, déni de service, accès aux données.</li>
+    <li>Débit limité pour ne pas perturber les services.</li>
+  </ul>
+  <h3>Engagements, responsabilité, révocation, données personnelles</h3>
+  <p>Le client garantit être propriétaire des systèmes listés ou habilité à autoriser leur analyse. Le prestataire garde les résultats confidentiels, journalise chaque analyse (date, périmètre, IP source, référence) et est tenu à une obligation de moyens ; l'analyse ne remplace pas un test d'intrusion et l'absence d'alerte ne vaut pas absence de risque. Le client peut révoquer cette autorisation à tout moment par e-mail ; l'analyse s'arrête dès réception. Données techniques minimales, conservées {{ settings.retention_months }} mois au plus. Droit français.</p>
+  <p>Fait à ______________, le ____/____/______, en deux exemplaires.</p>
+  <table class="sign"><tr><th>Pour le client</th><th>Pour le prestataire</th></tr><tr><td>Nom, fonction, signature<br><br><br></td><td>Anas OUFKIR, signature<br><br><br></td></tr></table>
+  {% if auths %}<p class="muted noprint">Autorisations déjà enregistrées : {% for a in auths %}{{ a.reference }} (fin le {{ a.fin.strftime("%d/%m/%Y") }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+</section>
+{% endblock %}

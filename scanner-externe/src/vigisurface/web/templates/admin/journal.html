@@ -1,0 +1,8 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Journal (500 dernières entrées)</h2>
+  <p class="muted">Journal légal des scans et des autorisations : data/journal.jsonl, jamais modifié.</p>
+  {% include "admin/_journal.html" %}
+</section>
+{% endblock %}
