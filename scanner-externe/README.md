@@ -1,6 +1,6 @@
 # VigiSurface – plateforme
 
-Version V02 – 08/12/2026 – Anas OUFKIR
+Version V03 – 08/12/2026 – Anas OUFKIR
 
 Scan externe non intrusif, note de A à F et rapport PDF pour dirigeant. Interface web HTTPS sur le port 4443 et CLI.
 
@@ -13,6 +13,9 @@ Scan externe non intrusif, note de A à F et rapport PDF pour dirigeant. Interfa
 | planificateur | crée les scans mensuels dans la fenêtre `VS_FENETRE_SCAN` (01:00-06:00 par défaut, hors montage vidéo), purge RGPD quotidienne |
 | db | PostgreSQL 16 (clients, cibles, autorisations, historique des scans) |
 | redis | file d'attente des scans (RQ) |
+| sauvegarde | dump PostgreSQL + archive de `data/` chaque jour dans `./sauvegardes` (14 jours) |
+| prometheus | métriques et règles d'alerte, `127.0.0.1:9090` (tunnel SSH) |
+| node-exporter | disque, mémoire et CPU du VPS |
 
 Le journal légal reste un fichier ajout seul : `data/journal.jsonl`. Une autorisation révoquée est conservée en base (date de révocation), jamais effacée.
 
@@ -38,7 +41,7 @@ cp .env.example .env
 sed -i "s/^VS_WEB_TOKEN=.*/VS_WEB_TOKEN=$(openssl rand -hex 24)/" .env
 sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
 sed -i "s/^VS_SOURCE_IP=.*/VS_SOURCE_IP=$(curl -4 -s ifconfig.me)/" .env
-mkdir -p data && sudo chown 10001:10001 data
+mkdir -p data sauvegardes && sudo chown 10001:10001 data
 docker compose up -d --build
 docker compose logs -f
 grep VS_WEB_TOKEN .env
@@ -52,6 +55,7 @@ Mise à jour depuis l'étape 1 (le conteneur `vigisurface` devient `vigisurface-
 cd /opt/vigisurface && git pull
 cd scanner-externe
 grep -q '^POSTGRES_PASSWORD=' .env || echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+mkdir -p sauvegardes
 docker compose up -d --build --remove-orphans
 docker compose logs -f web
 ```
@@ -134,6 +138,33 @@ Le scan mensuel d'une cible n'est créé que si le client a une offre payante ac
 - Activer le portail client Stripe (factures, carte, résiliation) dans le tableau de bord Stripe.
 - Port 4443 ouvert à tous pour l'espace client : protéger `/admin` avec `VS_ADMIN_IPS`.
 
+## Exploitation (étape 5)
+
+Prometheus (accès par tunnel) :
+
+```bash
+ssh -L 9090:127.0.0.1:9090 <utilisateur>@<IP-du-VPS>
+```
+
+Puis `http://localhost:9090/alerts`. Règles dans `monitoring/alertes.yml` : interface ou base injoignable, planificateur arrêté, file bloquée, scans en retard ou en erreur, e-mails en erreur, sauvegarde de plus de 36 h, autorisations à renouveler, disque sous 15 %, mémoire sous 10 %. Pas d'Alertmanager : les alertes se lisent dans Prometheus (les avis métier partent déjà par e-mail).
+
+Le jeton de `/metrics` est généré au premier démarrage dans `data/jeton-metriques` (ou fixé par `VS_METRICS_TOKEN`).
+
+Sauvegardes :
+
+```bash
+docker compose exec sauvegarde /scripts/sauvegarde.sh maintenant
+ls -lh sauvegardes/
+docker compose stop web worker planificateur
+docker compose run --rm sauvegarde /scripts/restaurer.sh /sauvegardes/vigisurface-AAAAMMJJ-HHMM.dump
+tar -xzf sauvegardes/donnees-AAAAMMJJ-HHMM.tar.gz -C /tmp/restauration
+docker compose start web worker planificateur
+```
+
+Les sauvegardes restent sur le VPS : copier `sauvegardes/` ailleurs (autre serveur, stockage objet) en plus de la sauvegarde automatique OVH.
+
+GitLab CI (`.gitlab-ci.yml` à la racine) : ruff, pytest sur PostgreSQL 16, image poussée dans le registre GitLab, Trivy (échec sur faille critique corrigeable), déploiement manuel par SSH. Variables à créer dans GitLab : `SSH_CLE_PRIVEE` (type fichier), `SSH_KNOWN_HOSTS`, `DEPLOY_USER`, `DEPLOY_HOST`, `VS_BASE_URL`. Le dépôt étant sur GitHub, connecter GitLab en « CI/CD for external repository » ou en miroir.
+
 ## Réglages (.env)
 
 | Variable | Rôle |
@@ -159,6 +190,9 @@ Le scan mensuel d'une cible n'est créé que si le client a une offre payante ac
 | VS_STRIPE_WEBHOOK_SECRET | secret de signature du webhook (whsec_…) |
 | VS_EDITEUR_NOM, VS_EDITEUR_SIRET, VS_EDITEUR_ADRESSE, VS_EDITEUR_EMAIL | mentions légales |
 | VS_MENTION_TVA | mention TVA (franchise en base de la micro-entreprise) |
+| VS_METRICS_TOKEN | jeton de `/metrics` (vide = généré dans `data/jeton-metriques`) |
+| VS_SAUVEGARDE_HEURE_UTC | heure de la sauvegarde quotidienne (6 UTC, après la fenêtre de scan) |
+| VS_SAUVEGARDE_RETENTION_JOURS | conservation locale des sauvegardes (14 jours) |
 
 Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 

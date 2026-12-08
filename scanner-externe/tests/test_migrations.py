@@ -34,3 +34,20 @@ def test_migrations_sqlite(tmp_path, monkeypatch):
     check(s)
     downgrade(s)
     upgrade(s)
+
+
+def test_import_yaml_etape1(settings):
+    from datetime import date
+
+    from typer.testing import CliRunner
+
+    from vigisurface.authz import Authorization, AuthorizationStore, DbAuthorizationStore
+    from vigisurface.cli import app
+
+    AuthorizationStore(settings.authorizations_file).add(Authorization(
+        reference="AUT-2026-001", client="Ancien", domaines=["exemple.fr"], ips=["203.0.113.10"],
+        debut=date(2026, 12, 1), fin=date(2027, 12, 1), signee=True))
+    r = CliRunner().invoke(app, ["db", "importer-yaml"])
+    assert r.exit_code == 0 and "1 autorisation" in r.output
+    assert [a.reference for a in DbAuthorizationStore(settings).load()] == ["AUT-2026-001"]
+    assert not settings.authorizations_file.exists()

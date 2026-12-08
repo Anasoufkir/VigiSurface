@@ -40,3 +40,27 @@ async def security(request: Request, call_next):
 def health() -> dict:
     return {"etat": "ok"}
 
+
+@app.get("/metrics")
+def metrics(request: Request):
+    """Métriques Prometheus : jeton VS_METRICS_TOKEN, ou à défaut réseau privé (réseau Docker) seulement."""
+    import hmac
+    import ipaddress
+    import os
+
+    from ..metrics import render
+    from .common import client_ip
+
+    token = os.environ.get("VS_METRICS_TOKEN", "")
+    if token:
+        given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(given.encode(), token.encode()):
+            return PlainTextResponse("Non autorisé", status_code=401)
+    else:
+        try:
+            if not ipaddress.ip_address(client_ip(request)).is_private:
+                return PlainTextResponse("Non autorisé", status_code=401)
+        except ValueError:
+            return PlainTextResponse("Non autorisé", status_code=401)
+    return Response(render(), media_type="text/plain; version=0.0.4; charset=utf-8")
+

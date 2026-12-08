@@ -1,0 +1,93 @@
+# VigiSurface (scanner-externe) : lint, tests sur PostgreSQL 16, image Docker, analyse Trivy, déploiement manuel.
+# Dépôt hébergé sur GitHub : utiliser « CI/CD for external repository » ou un miroir en pull côté GitLab.
+
+stages: [lint, test, build, scan, deploy]
+
+variables:
+  APP_DIR: scanner-externe
+  IMAGE: $CI_REGISTRY_IMAGE/vigisurface
+  PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+
+.regles: &regles
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [scanner-externe/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [scanner-externe/**/*, .gitlab-ci.yml]
+
+lint:
+  <<: *regles
+  stage: lint
+  image: python:3.12-slim
+  script:
+    - pip install ruff
+    - ruff check --select E,F,W --ignore E501 $APP_DIR/src $APP_DIR/tests
+
+tests:
+  <<: *regles
+  stage: test
+  image: python:3.12-slim
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: vs_test
+    POSTGRES_USER: vigisurface
+    POSTGRES_PASSWORD: vigisurface
+    VS_TEST_DATABASE_URL: postgresql+psycopg://vigisurface:vigisurface@postgres:5432/vs_test
+  cache:
+    key: pip-$CI_JOB_NAME
+    paths: [.cache/pip]
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+    - cd $APP_DIR && pip install -e ".[dev]"
+    - pytest -q --junitxml=rapport-tests.xml
+  artifacts:
+    when: always
+    reports:
+      junit: $APP_DIR/rapport-tests.xml
+
+image:
+  <<: *regles
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" $APP_DIR
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$IMAGE:$CI_COMMIT_SHORT_SHA" "$IMAGE:latest" && docker push "$IMAGE:latest"
+      fi
+
+trivy:
+  <<: *regles
+  stage: scan
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  variables:
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+    TRIVY_NO_PROGRESS: "true"
+  script:
+    - trivy image --severity HIGH,CRITICAL --ignore-unfixed --format table "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - trivy config --exit-code 0 $APP_DIR
+
+deploiement:
+  stage: deploy
+  image: alpine:3.20
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  environment:
+    name: production
+    url: $VS_BASE_URL
+  before_script:
+    - apk add --no-cache openssh-client
+    - install -m 600 "$SSH_CLE_PRIVEE" /tmp/cle
+    - mkdir -p ~/.ssh && printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  script:
+    - ssh -i /tmp/cle "$DEPLOY_USER@$DEPLOY_HOST" "cd /opt/vigisurface && git pull --ff-only && cd scanner-externe && docker compose up -d --build --remove-orphans && docker compose ps"

@@ -2,7 +2,7 @@ name: vigisurface
 
 x-app: &app
   build: .
-  image: vigisurface:0.2.0
+  image: vigisurface:1.0.0
   restart: unless-stopped
   env_file: .env
   environment:
@@ -36,6 +36,10 @@ services:
       VS_DATABASE_URL: postgresql+psycopg://vigisurface:${POSTGRES_PASSWORD}@db:5432/vigisurface
       VS_REDIS_URL: redis://redis:6379/0
       VS_MIGRER: "1"
+      VS_SAUVEGARDES_DIR: /sauvegardes
+    volumes:
+      - ./data:/app/data
+      - ./sauvegardes:/sauvegardes:ro
     ports:
       - "${VS_BIND:-0.0.0.0}:${VS_PORT:-4443}:4443"
     cpus: "1.0"
@@ -92,6 +96,60 @@ services:
     mem_limit: 128m
     logging: *logging
 
+  sauvegarde:
+    image: postgres:16-alpine
+    container_name: vigisurface-sauvegarde
+    restart: unless-stopped
+    command: ["/scripts/sauvegarde.sh"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      VS_SAUVEGARDE_HEURE_UTC: ${VS_SAUVEGARDE_HEURE_UTC:-6}
+      VS_SAUVEGARDE_RETENTION_JOURS: ${VS_SAUVEGARDE_RETENTION_JOURS:-14}
+    volumes:
+      - ./docker/sauvegarde.sh:/scripts/sauvegarde.sh:ro
+      - ./docker/restaurer.sh:/scripts/restaurer.sh:ro
+      - ./data:/app/data:ro
+      - ./sauvegardes:/sauvegardes
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    logging: *logging
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: vigisurface-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
+      - ./data/jeton-metriques:/etc/prometheus/jeton-metriques:ro
+      - promdata:/prometheus
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9090:9090"
+    mem_limit: 512m
+    logging: *logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: vigisurface-node-exporter
+    restart: unless-stopped
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      - /:/host:ro
+    mem_limit: 64m
+    logging: *logging
+
 volumes:
   pgdata:
   redisdata:
+  promdata:
