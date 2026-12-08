@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 from prometheus_client import CollectorRegistry, generate_latest
 from prometheus_client.core import GaugeMetricFamily
@@ -17,13 +15,6 @@ from .taches import queue_length
 
 def _ts(dt: datetime | None) -> float:
     return aware(dt).timestamp() if dt else 0.0
-
-
-def _newest_mtime(directory: Path, pattern: str) -> float:
-    if not directory.is_dir():
-        return 0.0
-    files = list(directory.glob(pattern))
-    return max((f.stat().st_mtime for f in files), default=0.0)
 
 
 class VigiCollector:
@@ -84,10 +75,6 @@ class VigiCollector:
         hb = s_.heartbeat_file.stat().st_mtime if s_.heartbeat_file.exists() else 0.0
         yield GaugeMetricFamily("vigisurface_planificateur_battement_timestamp_seconds",
                                 "Dernier passage du planificateur", value=hb)
-        backups = Path(os.environ.get("VS_SAUVEGARDES_DIR", "/sauvegardes"))
-        yield GaugeMetricFamily("vigisurface_sauvegarde_derniere_timestamp_seconds",
-                                "Dernière sauvegarde PostgreSQL (0 si aucune)",
-                                value=_newest_mtime(backups, "vigisurface-*.dump"))
 
 
 def render(settings: Settings | None = None) -> bytes:
