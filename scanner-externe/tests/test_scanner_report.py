@@ -80,5 +80,7 @@ def test_pdf_deux_pages(settings, authorized, tmp_path):
     path = write_pdf(result, tmp_path / "r.pdf")
     from weasyprint import HTML
     doc = HTML(string=html).render()
-    assert len(doc.pages) == 2
+    assert len(doc.pages) >= 3
+    assert len(HTML(string=render_html(result, annexe=False)).render().pages) == 2
+    assert "Annexe technique" in html and "Constat 29" in html
     assert path.read_bytes()[:4] == b"%PDF"

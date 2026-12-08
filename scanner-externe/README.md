@@ -74,7 +74,7 @@ docker compose exec vigisurface vigisurface journal -n 50
 docker compose exec vigisurface vigisurface autorisation supprimer AUT-2026-001
 ```
 
-Résultats : `data/scans/<scan_id>/rapport.pdf` et `resultat.json`.
+Résultats : `data/scans/<scan_id>/rapport.pdf` (2 pages dirigeant + annexe technique, `--sans-annexe` pour la retirer) et `resultat.json`.
 
 ## Réglages (.env)
 

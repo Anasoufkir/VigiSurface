@@ -31,7 +31,7 @@ def _env() -> Environment:
     return env
 
 
-def render_html(result: ScanResult, brand: str = "VigiSurface") -> str:
+def render_html(result: ScanResult, brand: str = "VigiSurface", annexe: bool = True) -> str:
     findings = result.sorted_findings()
     actionable = [f for f in findings if f.severity != Severity.info]
     table = findings[:MAX_TABLE]
@@ -41,14 +41,16 @@ def render_html(result: ScanResult, brand: str = "VigiSurface") -> str:
         priorities=actionable[:MAX_PRIORITIES], table=table,
         hidden=len(findings) - len(table), counts=result.counts(),
         open_ports=sorted({(s.ip, s.port) for s in result.services}),
+        annexe=annexe, all_findings=findings,
+        services=sorted(result.services, key=lambda s: (s.ip, s.port)),
     )
 
 
-def write_pdf(result: ScanResult, path: Path, brand: str = "VigiSurface") -> Path:
+def write_pdf(result: ScanResult, path: Path, brand: str = "VigiSurface", annexe: bool = True) -> Path:
     from weasyprint import HTML
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    HTML(string=render_html(result, brand)).write_pdf(str(path))
+    HTML(string=render_html(result, brand, annexe)).write_pdf(str(path))
     return path
 
 

@@ -25,6 +25,7 @@ def scan(
     mode: Mode = typer.Option(Mode.passif, "--mode", "-m", help="passif ou actif"),
     pdf: bool = typer.Option(True, "--pdf/--sans-pdf"),
     marque: str = typer.Option("VigiSurface", "--marque", help="Nom affiché (marque blanche)"),
+    annexe: bool = typer.Option(True, "--annexe/--sans-annexe", help="Annexe technique dans le PDF"),
 ) -> None:
     """Lancer un scan (passif par défaut ; actif seulement si une autorisation valide existe)."""
     settings = get_settings()
@@ -39,18 +40,19 @@ def scan(
         typer.echo(f"  [{f.severity.value}] {f.title} ({f.status.value})")
     out = scan_dir(settings, result.scan_id)
     if pdf:
-        path = write_pdf(result, out / "rapport.pdf", marque)
+        path = write_pdf(result, out / "rapport.pdf", marque, annexe)
         typer.echo(f"Rapport : {path}")
     typer.echo(f"Résultat : {out / 'resultat.json'}")
 
 
 @app.command()
-def rapport(scan_id: str, marque: str = typer.Option("VigiSurface", "--marque")) -> None:
+def rapport(scan_id: str, marque: str = typer.Option("VigiSurface", "--marque"),
+            annexe: bool = typer.Option(True, "--annexe/--sans-annexe")) -> None:
     """Régénérer le PDF d'un scan existant."""
     settings = get_settings()
     out = scan_dir(settings, scan_id)
     result = ScanResult.model_validate_json((out / "resultat.json").read_text(encoding="utf-8"))
-    typer.echo(str(write_pdf(result, out / "rapport.pdf", marque)))
+    typer.echo(str(write_pdf(result, out / "rapport.pdf", marque, annexe)))
 
 
 @app.command()

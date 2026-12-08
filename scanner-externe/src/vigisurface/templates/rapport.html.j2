@@ -43,6 +43,7 @@ table.f tr:nth-child(even) td { background: #f6f8fa; }
 .cols { display: flex; gap: 6mm; }
 .cols > div { flex: 1; }
 .page2 { page-break-before: always; }
+table.fx { table-layout: fixed; } table.fx td { overflow-wrap: anywhere; }
 .box { background: #f6f8fa; border-radius: 2mm; padding: 3mm; }
 </style>
 </head>
@@ -110,7 +111,7 @@ table.f tr:nth-child(even) td { background: #f6f8fa; }
   <tr><td colspan="4">Aucun constat.</td></tr>
   {% endfor %}
 </table>
-{% if hidden > 0 %}<p class="small">{{ hidden }} autre(s) constat(s) de moindre importance figurent dans l'export détaillé.</p>{% endif %}
+{% if hidden > 0 %}<p class="small">{{ hidden }} autre(s) constat(s) de moindre importance figurent dans l'annexe technique.</p>{% endif %}
 
 <div class="cols">
   <div>
@@ -131,5 +132,38 @@ table.f tr:nth-child(even) td { background: #f6f8fa; }
   <br>Référence du scan : {{ r.scan_id }}{% if r.authorization_ref %} · Autorisation {{ r.authorization_ref }}{% endif %}
 </div>
 </div>
+
+{% if annexe %}
+<div class="page2">
+<h3>Annexe technique : tous les constats ({{ all_findings|length }})</h3>
+<p class="small">Destinée à l'équipe technique ou au prestataire informatique. Les deux premières pages suffisent au dirigeant.</p>
+<table class="f fx">
+  <colgroup><col style="width:22mm"><col style="width:17mm"><col style="width:69mm"><col style="width:48mm"><col style="width:26mm"></colgroup>
+  <tr><th>Gravité</th><th>Domaine</th><th>Constat</th><th>Que faire</th><th>Élément</th></tr>
+  {% for f in all_findings %}
+  <tr>
+    <td><span class="tag {{ f.severity.value }}">{{ SEV_LABEL[f.severity] }}</span>
+      {% if f.status == Status.a_verifier %}<br><span class="tag verif">À vérifier</span>{% elif f.status == Status.vulnerable %}<br><span class="tag critique">Vulnérable</span>{% endif %}
+      {% if f.kev %}<br><span class="tag kev">KEV</span>{% endif %}</td>
+    <td>{{ f.category }}</td>
+    <td><b>{{ f.title }}</b>{% if f.detail %}<br>{{ f.detail }}{% endif %}
+      {% if f.cves %}<br><span class="small">{{ f.cves|join(", ") }}{% if f.epss %} · EPSS max {{ "%.1f"|format(f.epss * 100) }} %{% endif %}</span>{% endif %}</td>
+    <td>{{ f.recommendation }}</td>
+    <td class="small">{{ f.asset }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5">Aucun constat.</td></tr>{% endfor %}
+</table>
+
+<h3>Services exposés</h3>
+<table class="f">
+  <tr><th style="width:30mm">IP</th><th style="width:18mm">Port</th><th style="width:22mm">Service</th><th>Logiciel et version</th><th style="width:20mm">Source</th></tr>
+  {% for s in services %}
+  <tr><td>{{ s.ip }}</td><td>{{ s.port }}/{{ s.protocol }}</td><td>{{ s.name }}</td><td>{{ s.product }} {{ s.version }} {{ s.extrainfo }}</td><td>{{ s.source }}</td></tr>
+  {% else %}<tr><td colspan="5">{% if r.mode == Mode.passif %}Aucun port connu des bases publiques ; le scan actif donne la liste réelle.{% else %}Aucun port ouvert détecté.{% endif %}</td></tr>{% endfor %}
+</table>
+{% if r.subdomains %}<h3>Sous-domaines publics ({{ r.subdomains|length }})</h3><p class="small">{{ r.subdomains|join(", ") }}</p>{% endif %}
+{% if r.errors %}<h3>Remarques</h3><p class="small">{{ r.errors|join(" ; ") }}</p>{% endif %}
+</div>
+{% endif %}
 </body>
 </html>

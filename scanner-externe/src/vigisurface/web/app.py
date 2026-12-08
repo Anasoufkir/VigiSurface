@@ -163,6 +163,7 @@ def _worker(scan_id: str, target: str, mode: Mode, brand: str, ip: str) -> None:
         result = run_scan(target, mode, settings, operator=f"web:{ip}", scan_id=scan_id,
                           progress=lambda m: job.__setitem__("message", m))
         job["message"] = "Génération du PDF"
+        (scan_dir(settings, scan_id) / "marque.txt").write_text(brand, encoding="utf-8")
         write_pdf(result, scan_dir(settings, scan_id) / "rapport.pdf", brand)
         job.update(etat="terminé", message=f"Note {result.grade}", grade=result.grade)
     except ScanRefused as exc:
@@ -223,7 +224,13 @@ def scan_detail(request: Request, scan_id: str):
 @app.get("/scans/{scan_id}/rapport.pdf")
 def download_pdf(request: Request, scan_id: str):
     require_auth(request)
-    return FileResponse(_scan_file(scan_id, "rapport.pdf"), media_type="application/pdf",
+    data = _scan_file(scan_id, "resultat.json")
+    pdf = data.parent / "rapport.pdf"
+    brand_file = data.parent / "marque.txt"
+    brand = brand_file.read_text(encoding="utf-8") if brand_file.exists() else "VigiSurface"
+    if not pdf.exists() or pdf.stat().st_mtime < Path(__file__).parent.parent.joinpath("templates", "rapport.html.j2").stat().st_mtime:
+        write_pdf(ScanResult.model_validate_json(data.read_text(encoding="utf-8")), pdf, brand)
+    return FileResponse(pdf, media_type="application/pdf",
                         filename=f"vigisurface-{scan_id}.pdf")
 
 
