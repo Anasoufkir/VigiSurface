@@ -1,0 +1,26 @@
+{# Formulaire unique : choix = offre présélectionnée ; origine = page qui l'affiche #}
+<form method="post" action="/demande" class="lead-form" novalidate data-lead-form>
+  {% if erreur %}<p class="alert-err" role="alert">{{ erreur }}</p>{% endif %}
+  <input type="hidden" name="origine" value="{{ origine|default('contact') }}">
+  <label class="full">Offre qui vous intéresse
+    <select name="offre" data-offre-select>
+      {% for c in ordre %}<option value="{{ c }}" data-hint="{{ pages[c].accroche }}" data-cta="{{ pages[c].cta }}"{% if c == choix %} selected{% endif %}>{{ pages[c].titre }}</option>{% endfor %}
+    </select>
+  </label>
+  <p class="full form-hint" data-offre-hint>{{ pages[choix].accroche }}</p>
+  <label>Nom et prénom <input name="nom" required maxlength="200" autocomplete="name" value="{{ form.nom|default('') }}"></label>
+  <label>Entreprise <input name="entreprise" required maxlength="200" autocomplete="organization" value="{{ form.entreprise|default('') }}"></label>
+  <label>E-mail professionnel <input type="email" name="email" required maxlength="254" autocomplete="email" value="{{ form.email|default('') }}"></label>
+  <label><span>Téléphone <small>(facultatif)</small></span> <input type="tel" name="telephone" maxlength="40" autocomplete="tel" value="{{ form.telephone|default('') }}"></label>
+  <label class="full"><span>Domaine à analyser <small data-show-for="partenaire">(facultatif)</small></span>
+    <input name="domaine" maxlength="253" placeholder="exemple.fr" value="{{ form.domaine|default('') }}"></label>
+  <label data-show-for="complet continu">Nombre de serveurs <input type="number" name="serveurs" min="1" max="999" value="{{ form.serveurs|default('') }}"></label>
+  <label data-show-for="partenaire">Nombre de clients finaux <input type="number" name="clients" min="1" max="9999" value="{{ form.clients|default('') }}"></label>
+  <label class="full"><span>Message <small>(facultatif)</small></span> <textarea name="message" rows="3" maxlength="2000">{{ form.message|default('') }}</textarea></label>
+  <label class="hp" aria-hidden="true">Site <input name="site" tabindex="-1" autocomplete="off"></label>
+  <label class="check full"><input type="checkbox" name="consentement" value="1" required> <span>J'accepte que mes coordonnées servent uniquement à traiter cette demande (<a href="/confidentialite">confidentialité</a>).</span></label>
+  <div class="full form-actions">
+    <button type="submit" class="btn" data-submit-label>{{ pages[choix].cta }}</button>
+    <span class="muted">Réponse sous 48 h ouvrées. Aucune analyse avant l'autorisation signée.</span>
+  </div>
+</form>

@@ -1,7 +1,49 @@
-{% extends "base.html" %}
-{% block nav %}<a href="/#offres">Offres</a><a href="/#audit">Audit gratuit</a>{% endblock %}
-{% block header %}<a class="btn-outline" href="/espace">Espace client</a>{% endblock %}
-{% block footer %}
-<span>VigiSurface · {{ editeur.nom }}</span><span>{{ editeur.tva }}</span>
-<a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}VigiSurface{% endblock %}</title>
+<meta name="description" content="{% block description %}Surveillance mensuelle et non intrusive de l'exposition Internet de vos serveurs : note A-F, rapport de 2 pages, alertes critiques.{% endblock %}">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css">
+<script src="/static/site.js" defer></script>
+</head>
+<body class="site">
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="30" height="34"><span>Vigi<b>Surface</b></span></a>
+    <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+    <nav id="menu" class="menu">
+      <a href="/#fonctionnement">Fonctionnement</a>
+      <a href="/offres">Offres</a>
+      <a href="/offres/partenaire">ESN partenaires</a>
+      <a href="/#faq">Questions</a>
+      <a class="menu-espace" href="/espace">Espace client</a>
+      <a class="btn btn-small" href="/offres/audit#demande">Audit gratuit</a>
+    </nav>
+  </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="26" height="30"><span>Vigi<b>Surface</b></span></a>
+      <p>Voyez vos serveurs comme un attaquant les voit. Chaque mois.</p>
+    </div>
+    <div>
+      <h4>Offres</h4>
+      {% for c in ordre %}<a href="/offres/{{ c }}">{{ pages[c].titre }}</a>{% endfor %}
+    </div>
+    <div>
+      <h4>VigiSurface</h4>
+      <a href="/contact">Contact</a>
+      <a href="/espace">Espace client</a>
+      <a href="/mentions-legales">Mentions légales</a>
+      <a href="/confidentialite">Confidentialité</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom"><span>{{ editeur.nom }}</span><span>{{ editeur.tva }}</span><span>Prix HT</span></div>
+</footer>
+</body>
+</html>

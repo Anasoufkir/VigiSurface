@@ -56,22 +56,57 @@ def connect(web, settings, mail_addr):
 
 def test_accueil_public(web):
     page = web.get("/").text
-    assert "Chaque mois." in page and "39 € <small>HT / mois</small>" in page and "Partenaire" in page
+    assert "Chaque mois." in page and '<span class="amount">39 €</span>' in page and "/offres/partenaire" in page
+    for code in ("audit", "essentiel", "complet", "continu"):
+        assert f'href="/offres/{code}"' in page
+    assert web.get("/offres").status_code == 200
     assert web.get("/mentions-legales").status_code == 200
     assert "24 mois" in web.get("/confidentialite").text
+    assert web.get("/static/site.css").status_code == 200 and web.get("/static/site.js").status_code == 200
+
+
+def test_pages_offres(web):
+    for code, cta in (("audit", "Demander mon audit gratuit"), ("essentiel", "Démarrer avec Essentiel"),
+                      ("complet", "Demander un devis Complet"), ("continu", "Demander un devis Continu"),
+                      ("partenaire", "Devenir partenaire")):
+        r = web.get(f"/offres/{code}")
+        assert r.status_code == 200 and cta in r.text
+        assert f'<option value="{code}" data-hint=' in r.text and f'value="{code}" data-hint="' in r.text
+    assert 'data-annuel="390 €"' in web.get("/offres/essentiel").text
+    assert "data-paliers" in web.get("/offres/partenaire").text
+    assert web.get("/offres/inconnue").status_code == 404
+    assert 'selected' in web.get("/contact?offre=complet").text
 
 
 def test_demande_audit(web, settings):
     r = web.post("/audit-gratuit", data={"nom": "Jean", "entreprise": "PME", "email": "jean@pme.fr",
-                                        "domaine": "pme.fr", "consentement": "1"})
-    assert "demande est enregistrée" in r.text
-    r = web.post("/audit-gratuit", data={"nom": "x", "entreprise": "x", "email": "pas-un-mail",
-                                        "domaine": "x.fr", "consentement": "1"})
-    assert r.status_code == 400
+                                        "domaine": "pme.fr", "consentement": "1"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/merci?offre=audit"
+    assert "demande est enregistrée" in web.get(r.headers["location"]).text
+    r = web.post("/demande", data={"nom": "x", "entreprise": "x", "email": "pas-un-mail", "domaine": "x.fr",
+                                  "offre": "complet", "origine": "offre", "consentement": "1"})
+    assert r.status_code == 400 and "Adresse e-mail invalide" in r.text and 'value="x.fr"' in r.text
     web.post("/audit-gratuit", data={"nom": "bot", "entreprise": "bot", "email": "b@b.fr", "domaine": "b.fr",
                                     "consentement": "1", "site": "spam"})
     with session_scope(settings) as s:
-        assert [d.email for d in s.query(Demande)] == ["jean@pme.fr"]
+        assert [(d.email, d.offre) for d in s.query(Demande)] == [("jean@pme.fr", "audit")]
+
+
+def test_demande_offres(web, settings):
+    r = web.post("/demande", data={"nom": "Marie", "entreprise": "ESN", "email": "m@esn.fr", "offre": "partenaire",
+                                  "clients": "12", "telephone": "0600000000", "consentement": "1"})
+    assert r.status_code == 200 and "Partenaire ESN" in r.text
+    r = web.post("/demande", data={"nom": "Paul", "entreprise": "PME", "email": "p@pme.fr", "offre": "complet",
+                                  "domaine": "pme.fr", "serveurs": "4", "consentement": "1"})
+    assert "devis" in r.text
+    r = web.post("/demande", data={"nom": "Lu", "entreprise": "PME", "email": "l@pme.fr", "offre": "essentiel",
+                                  "domaine": "", "consentement": "1"})
+    assert r.status_code == 400
+    with session_scope(settings) as s:
+        rows = {d.offre: d for d in s.query(Demande)}
+        assert set(rows) == {"partenaire", "complet"}
+        assert "Clients finaux : 12" in rows["partenaire"].message and rows["partenaire"].telephone
+        assert "Serveurs : 4" in rows["complet"].message
 
 
 def test_lien_magique(web, settings):

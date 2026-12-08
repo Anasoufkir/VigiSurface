@@ -1,0 +1,52 @@
+{% extends "public/_base.html" %}
+{% block title %}Offres et prix · VigiSurface{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap">
+    <p class="eyebrow">Offres et prix</p>
+    <h1>Commencez gratuitement, gardez le niveau de suivi qu'il vous faut.</h1>
+    <p class="lead">Tous les prix sont HT, sans engagement. Abonnement annuel : 2 mois offerts.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap">
+    {% include "public/_bascule.html" %}
+    <div class="offer-grid">
+      {% for o in offres %}{% include "public/_offre_carte.html" %}{% endfor %}
+    </div>
+
+    <h2 class="section-title">Comparer les offres</h2>
+    <div class="table-wrap">
+    <table class="compare">
+      <thead><tr><th></th>{% for o in offres %}<th><a href="/offres/{{ o.code }}">{{ o.nom }}</a></th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr><td>Analyse externe (ports, versions, TLS, en-têtes, e-mails)</td><td>1 fois</td><td>Mensuelle</td><td>Mensuelle</td><td>Mensuelle</td></tr>
+        <tr><td>Rapport dirigeant 2 pages + annexe technique</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Alertes critiques par e-mail</td><td>–</td><td>✓</td><td>✓</td><td>Dans l'heure</td></tr>
+        <tr><td>Historique et évolution de la note</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Analyse interne des paquets (apt et hors apt)</td><td>–</td><td>–</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Serveurs inclus (analyse interne)</td><td>–</td><td>–</td><td>3</td><td>3</td></tr>
+        <tr><td>Agent en lecture seule</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+        <tr><td>Appel d'explication</td><td>15 min</td><td>Sur demande</td><td>Sur demande</td><td>Sur demande</td></tr>
+        <tr class="row-cta"><td></td>{% for o in offres %}<td><a class="btn btn-small{% if o.code != 'essentiel' %} btn-light{% endif %}" href="/offres/{{ o.code }}#demande">{{ pages[o.code].cta }}</a></td>{% endfor %}</tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="options">
+      <h2 class="section-title">Options</h2>
+      <ul>
+        <li><b>Audit ponctuel complet</b> (externe et interne, sans abonnement) : 240 € HT</li>
+        <li><b>Rapport de conformité trimestriel</b> : + 25 € HT / mois</li>
+        <li><b>Accompagnement à la correction</b> : sur devis</li>
+      </ul>
+      <p><a href="/contact">Poser une question sur les options →</a></p>
+    </div>
+
+    <a class="partner-strip" href="/offres/partenaire">
+      <div><b>Vous êtes une ESN ou un infogéreur ?</b><span>Marque blanche, multi-clients, prix dégressifs.</span></div>
+      <span class="offer-cta">Offre Partenaire →</span>
+    </a>
+  </div>
+</section>
+{% endblock %}

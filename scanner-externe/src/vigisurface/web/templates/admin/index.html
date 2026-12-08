@@ -2,12 +2,12 @@
 {% block content %}
 {% if demandes %}
 <section class="card">
-  <h2>Demandes d'audit gratuit ({{ demandes|length }})</h2>
+  <h2>Demandes du site ({{ demandes|length }})</h2>
   <table>
-    <tr><th>Date</th><th>Entreprise</th><th>Contact</th><th>Domaine</th><th>Message</th><th></th></tr>
+    <tr><th>Date</th><th>Entreprise</th><th>Contact</th><th>Offre</th><th>Domaine</th><th>Message</th><th></th></tr>
     {% for d in demandes %}
-    <tr><td>{{ d.cree_le|dt }}</td><td>{{ d.entreprise }}</td><td>{{ d.nom }}<br><span class="muted">{{ d.email }}</span></td><td>{{ d.domaine }}</td>
-      <td class="muted">{{ d.message }}</td>
+    <tr><td>{{ d.cree_le|dt }}</td><td>{{ d.entreprise }}</td><td>{{ d.nom }}<br><span class="muted">{{ d.email }}</span></td><td>{{ d.offre }}</td><td>{{ d.domaine }}</td>
+      <td class="muted">{% if d.telephone %}{{ d.telephone }}<br>{% endif %}{{ d.message }}</td>
       <td class="actions"><form method="post" action="/admin/demandes/{{ d.id }}/client"><button class="link">Créer le client</button></form>
         <form method="post" action="/admin/demandes/{{ d.id }}/classer"><button class="link">Classer</button></form></td></tr>
     {% endfor %}

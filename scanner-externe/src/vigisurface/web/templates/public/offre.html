@@ -1,0 +1,88 @@
+{% extends "public/_base.html" %}
+{% block title %}{{ page.titre }} · VigiSurface{% endblock %}
+{% block description %}{{ page.accroche }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs"><a href="/">Accueil</a> / <a href="/offres">Offres</a> / <span>{{ page.titre }}</span></nav>
+    <div class="offer-head">
+      <div>
+        <p class="eyebrow">Offre {{ page.titre }}</p>
+        <h1>{{ page.accroche }}</h1>
+      </div>
+      <div class="price-box">
+        {% if code == 'partenaire' %}
+          <p class="price"><span class="amount">dès {{ euros(paliers[-1][2].essentiel) }}</span> <small>HT / client / mois</small></p>
+        {% elif offre and offre.prix %}
+          {% include "public/_bascule.html" %}
+          <p class="price" data-mensuel="{{ euros(offre.prix) }}" data-annuel="{{ euros(offre.prix * annuel) }}"><span class="amount">{{ euros(offre.prix) }}</span> <small class="per" data-mensuel="HT / mois" data-annuel="HT / an">HT / mois</small></p>
+          {% if offre.serveur %}<p class="extra">+ {{ euros(offre.serveur) }} HT / serveur au-delà de 3</p>{% endif %}
+        {% else %}
+          <p class="price"><span class="amount">0 €</span> <small>sans engagement</small></p>
+        {% endif %}
+        <a class="btn btn-big" href="#demande">{{ page.cta }}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap detail-grid">
+    <div>
+      <h2 class="section-title">Ce qui est inclus</h2>
+      <ul class="ticks">{% for p in page.inclus %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+    <div>
+      <h2 class="section-title">Pour qui</h2>
+      <ul class="dots">{% for p in page.pour %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+</section>
+
+{% if code == 'partenaire' %}
+<section class="section alt">
+  <div class="wrap detail-grid">
+    <div>
+      <h2 class="section-title">Prix par client final</h2>
+      {% include "public/_partenaire_table.html" %}
+    </div>
+    <div class="calc" data-calc data-paliers='[{% for low, high, p in paliers %}{"low": {{ low }}, "high": {{ high or 0 }}, "essentiel": {{ p.essentiel }}, "complet": {{ p.complet }}, "continu": {{ p.continu }}}{% if not loop.last %},{% endif %}{% endfor %}]'>
+      <h2 class="section-title">Estimez votre coût</h2>
+      <label>Clients en Essentiel <input type="number" min="0" max="999" value="5" data-calc-n="essentiel"></label>
+      <label>Clients en Complet <input type="number" min="0" max="999" value="0" data-calc-n="complet"></label>
+      <label>Clients en Continu <input type="number" min="0" max="999" value="0" data-calc-n="continu"></label>
+      <p class="calc-total"><span data-calc-total>–</span> <small>HT / mois</small></p>
+      <p class="muted" data-calc-detail></p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section {% if code != 'partenaire' %}alt{% endif %}">
+  <div class="wrap">
+    <h2 class="section-title">Comment ça se passe</h2>
+    <ol class="steps">{% for e in page.deroule %}<li><span class="step-num">{{ loop.index }}</span><p>{{ e }}</p></li>{% endfor %}</ol>
+    {% if page.note %}<p class="note">{{ page.note }}</p>{% endif %}
+    {% if code == 'essentiel' %}<p class="muted">Déjà client ? <a href="/espace/abonnement">Souscrire depuis votre espace client</a>.</p>{% endif %}
+  </div>
+</section>
+
+<section class="section" id="demande">
+  <div class="wrap form-wrap">
+    <h2 class="section-title">{{ page.cta }}</h2>
+    {% set origine = 'offre' %}
+    {% include "public/_formulaire.html" %}
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <h2 class="section-title">Les autres offres</h2>
+    <div class="mini-offers">
+      {% for c in ordre if c != code %}
+      <a class="mini-offer" href="/offres/{{ c }}"><b>{{ pages[c].titre }}</b><span>{{ pages[c].accroche }}</span><span class="offer-cta">Voir →</span></a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
