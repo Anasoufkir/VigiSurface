@@ -3,7 +3,7 @@ from __future__ import annotations
 import dns.exception
 import dns.resolver
 
-from ..models import Finding, Severity, Status
+from ..models import Finding, Severity
 
 DKIM_SELECTORS = [
     "default", "selector1", "selector2", "google", "k1", "k2", "mail",
@@ -108,10 +108,9 @@ def check_dkim(dns_client: DnsClient, domain: str) -> tuple[list[Finding], list[
     if found:
         return [], found
     return [Finding(
-        category="E-mail", severity=Severity.basse, title="DKIM non trouvé",
-        detail="Aucune clé DKIM sur les sélecteurs courants (le sélecteur réel peut être différent).",
+        category="E-mail", severity=Severity.info, title="DKIM non trouvé sur les sélecteurs courants",
+        detail="Aucune clé DKIM sur les 16 sélecteurs les plus utilisés. Votre fournisseur peut utiliser un autre nom.",
         recommendation="Vérifier que vos e-mails sortants sont signés DKIM.",
-        status=Status.a_verifier,
     )], []
 
 

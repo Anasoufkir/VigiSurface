@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Severity(str, Enum):
@@ -25,7 +25,7 @@ SEVERITY_ORDER = {
 
 class Status(str, Enum):
     vulnerable = "Vulnérable"
-    a_verifier = "À vérifier"
+    non_confirme = "Non confirmé"
     constat = "Constat"
 
 
@@ -45,6 +45,15 @@ class Finding(BaseModel):
     cves: list[str] = Field(default_factory=list)
     kev: bool = False
     epss: float | None = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _legacy_status(cls, v):
+        return "Non confirmé" if v == "À vérifier" else v
+
+    @property
+    def confirmed(self) -> bool:
+        return self.status != Status.non_confirme
 
     def sort_key(self) -> tuple:
         return (
@@ -88,8 +97,15 @@ class ScanResult(BaseModel):
     def sorted_findings(self) -> list[Finding]:
         return sorted(self.findings, key=lambda f: f.sort_key())
 
+    def confirmed_findings(self) -> list[Finding]:
+        return [f for f in self.sorted_findings() if f.confirmed]
+
+    def unconfirmed_findings(self) -> list[Finding]:
+        return [f for f in self.sorted_findings() if not f.confirmed]
+
     def counts(self) -> dict[str, int]:
         out = {s.value: 0 for s in Severity}
         for f in self.findings:
-            out[f.severity.value] += 1
+            if f.confirmed:
+                out[f.severity.value] += 1
         return out

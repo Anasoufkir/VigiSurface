@@ -11,7 +11,7 @@ Scan externe non intrusif, note de A à F et rapport PDF de 2 pages pour dirigea
 | passif (pré-audit) | non requise | DNS, SPF/DKIM/DMARC/CAA, sous-domaines (crt.sh), ports et failles indexés (Shodan InternetDB), en-têtes HTTP et TLS du site comme un visiteur |
 | actif | AUT signée, en cours de validité | idem + nmap `-sT -sV` (sans script NSE, débit limité) sur les seules IP autorisées, correspondance NVD + KEV CISA + EPSS |
 
-- Version avec suffixe de distribution (Ubuntu, Debian, deb12u2…) : « À vérifier », jamais « Vulnérable ».
+- « Vulnérable » = certain : version exacte dans NVD, ou version exacte du paquet Ubuntu/Debian listée par OSV (OpenSSH). Ce qui ne peut pas être prouvé depuis l'extérieur est « Non confirmé », listé en annexe et hors note.
 - Toute action est journalisée dans `data/journal.jsonl` (début, fin, refus, IP source, référence AUT, IP scannées et exclues).
 - Une IP résolue mais absente de l'autorisation n'est pas scannée.
 - Un seul scan à la fois (VPS partagé).
@@ -93,7 +93,7 @@ Clé NVD : https://nvd.nist.gov/developers/request-an-api-key
 
 ## Note A-F
 
-Pénalités : critique 40, élevée 20, moyenne 8, faible 3 ; divisées par 2 si « À vérifier » ; plafond 60 par catégorie. A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 45, E ≥ 30, F sinon. Faille KEV confirmée : E au mieux. Critique confirmée : D au mieux. KEV à vérifier : C au mieux.
+Seuls les constats certains comptent. Pénalités : critique 40, élevée 20, moyenne 8, faible 3 ; plafond 60 par catégorie. A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 45, E ≥ 30, F sinon. Faille KEV : E au mieux. Critique : D au mieux.
 
 ## Développement
 

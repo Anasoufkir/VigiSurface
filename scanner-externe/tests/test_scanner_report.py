@@ -82,5 +82,6 @@ def test_pdf_deux_pages(settings, authorized, tmp_path):
     doc = HTML(string=html).render()
     assert len(doc.pages) >= 3
     assert len(HTML(string=render_html(result, annexe=False)).render().pages) == 2
+    assert "<svg" in html and "Ce qu'un attaquant voit" in html
     assert "Annexe technique" in html and "Constat 29" in html
     assert path.read_bytes()[:4] == b"%PDF"

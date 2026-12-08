@@ -24,7 +24,7 @@
     {% for f in findings %}
     <tr>
       <td><span class="tag {{ f.severity.value }}">{{ SEV_LABEL[f.severity] }}</span>
-        {% if f.status.value == "À vérifier" %}<br><span class="tag verif">À vérifier</span>{% elif f.status.value == "Vulnérable" %}<br><span class="tag critique">Vulnérable</span>{% endif %}
+        {% if f.status.value == "Non confirmé" %}<br><span class="tag verif">Non confirmé (hors note)</span>{% elif f.status.value == "Vulnérable" %}<br><span class="tag kev">Vulnérable (certain)</span>{% endif %}
         {% if f.kev %}<br><span class="tag kev">Exploitée (KEV)</span>{% endif %}</td>
       <td>{{ f.category }}</td>
       <td><b>{{ f.title }}</b>{% if f.detail %}<br><span class="muted">{{ f.detail }}</span>{% endif %}

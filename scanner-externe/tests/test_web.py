@@ -73,7 +73,7 @@ def test_page_detail(client, settings):
                    started_at=datetime.now(timezone.utc), grade="C", score=62,
                    services=[Service(ip="203.0.113.10", port=22, product="OpenSSH", version="8.9p1")],
                    findings=[Finding(category="Failles", severity=Severity.critique, title="OpenSSH : 2 failles",
-                                     status=Status.a_verifier, cves=["CVE-2024-6387"], kev=True, epss=0.4)])
+                                     status=Status.vulnerable, cves=["CVE-2024-6387"], kev=True, epss=0.4)])
     d = settings.scans_dir / r.scan_id
     d.mkdir(parents=True)
     (d / "resultat.json").write_text(r.model_dump_json())

@@ -8,11 +8,14 @@ from pathlib import Path
 
 import httpx
 
+from . import distro
 from .models import Finding, Service, Severity, Status
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 EPSS_URL = "https://api.first.org/data/v1/epss"
+OSV_URL = "https://api.osv.dev/v1/query"
+CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}")
 
 BACKPORT_RE = re.compile(
     r"(ubuntu|debian|deb\d+u\d+|\+deb|\bel\d|\.el\d|centos|red ?hat|rhel|almalinux|rocky|suse|alpine|raspbian)",
@@ -144,6 +147,28 @@ class VulnDb:
         self._cache_put(key, rows)
         return [CveInfo(c["id"], c["cvss"]) for c in rows]
 
+    def osv_package(self, pkg: "distro.DistroPackage") -> list[str] | None:
+        key = "osv_" + re.sub(r"[^a-zA-Z0-9]+", "_", f"{pkg.ecosystem}_{pkg.name}_{pkg.version}") + ".json"
+        cached = self._cache_get(key, 86400)
+        if cached is not None:
+            return list(cached)
+        if not self.online:
+            return None
+        body = {"package": {"name": pkg.name, "ecosystem": pkg.ecosystem}, "version": pkg.version}
+        try:
+            r = self._http().post(OSV_URL, json=body)
+            r.raise_for_status()
+            vulns = r.json().get("vulns", [])
+        except (httpx.HTTPError, ValueError):
+            return None
+        cves: set[str] = set()
+        for v in vulns:
+            for ident in [v.get("id", "")] + v.get("aliases", []) + v.get("upstream", []):
+                cves.update(CVE_RE.findall(ident))
+        out = sorted(cves)
+        self._cache_put(key, out)
+        return out
+
     def enrich(self, infos: list[CveInfo]) -> list[CveInfo]:
         kev = self.kev()
         epss = self.epss([i.cve_id for i in infos])
@@ -161,41 +186,74 @@ def service_label(s: Service) -> str:
     return " ".join(x for x in (s.product, s.version) if x) or s.name or f"port {s.port}"
 
 
+def _worst(infos: list[CveInfo]) -> Severity:
+    return min((severity_from(i.cvss, i.kev, i.epss) for i in infos),
+               key=lambda x: list(Severity).index(x))
+
+
+def _vuln_finding(s: Service, infos: list[CveInfo], detail: str, reco: str) -> Finding:
+    infos = _top(infos)
+    nb_kev = sum(i.kev for i in infos)
+    title = f"{service_label(s)} : {len(infos)} faille(s) confirmée(s)"
+    if nb_kev:
+        title += f", dont {nb_kev} exploitée(s) activement"
+    return Finding(
+        category="Failles", severity=_worst(infos), title=title, detail=detail,
+        recommendation=reco, status=Status.vulnerable, asset=f"{s.ip}:{s.port}",
+        cves=[i.cve_id for i in infos[:10]], kev=nb_kev > 0,
+        epss=max((i.epss or 0) for i in infos) or None,
+    )
+
+
+def _service_finding(s: Service, db: VulnDb) -> Finding | None:
+    nvd: list[CveInfo] = []
+    for cpe in s.cpes:
+        cpe23 = cpe22_to_23(cpe)
+        if cpe23 and cpe23.split(":")[2] == "a":
+            nvd += db.nvd_by_cpe(cpe23)
+    if not is_backport(s):
+        if not nvd:
+            return None
+        return _vuln_finding(
+            s, db.enrich(nvd),
+            "Certain : la version exacte annoncée figure dans les versions vulnérables publiées (NVD).",
+            "Mettre à jour ce logiciel vers une version corrigée.")
+    pkg = distro.parse(s)
+    fixed_cves = db.osv_package(pkg) if pkg else None
+    if fixed_cves is not None:
+        if not fixed_cves:
+            return Finding(
+                category="Failles", severity=Severity.info,
+                title=f"{service_label(s)} : à jour des correctifs de sécurité",
+                detail=f"Certain : aucune faille connue pour la version exacte du paquet ({pkg.label}).")
+        cvss = {i.cve_id: i.cvss for i in nvd}
+        infos = db.enrich([CveInfo(c, cvss.get(c, 0.0)) for c in fixed_cves])
+        return _vuln_finding(
+            s, infos,
+            f"Certain : l'avis de sécurité de la distribution liste ces failles pour la version exacte installée ({pkg.label}).",
+            "Appliquer les mises à jour de sécurité du système (apt update && apt upgrade) puis redémarrer le service.")
+    if not nvd:
+        return None
+    return Finding(
+        category="Failles", severity=Severity.info, status=Status.non_confirme,
+        title=f"{service_label(s)} : correctifs non vérifiables depuis l'extérieur",
+        detail=("Version fournie par la distribution : ses correctifs ne changent pas le numéro affiché. "
+                f"{len(nvd)} faille(s) publiée(s) pour la version d'origine, sans certitude qu'elles s'appliquent ici."),
+        recommendation="Confirmer par l'analyse interne (offre Complet) ou vérifier apt list --upgradable.",
+        cves=[i.cve_id for i in _top(nvd)[:10]])
+
+
 def service_vuln_findings(services: list[Service], db: VulnDb) -> list[Finding]:
-    findings = []
-    seen: set[tuple[str, str]] = set()
+    groups: dict[tuple[str, str, str], list[Service]] = {}
     for s in services:
-        if s.source != "nmap" or not s.version:
-            continue
-        for cpe in s.cpes:
-            cpe23 = cpe22_to_23(cpe)
-            if not cpe23 or cpe23.split(":")[2] != "a" or (s.ip, cpe23) in seen:
-                continue
-            seen.add((s.ip, cpe23))
-            infos = db.nvd_by_cpe(cpe23)
-            if not infos:
-                continue
-            infos = _top(db.enrich(infos))
-            worst = infos[0]
-            backport = is_backport(s)
-            sev = max((severity_from(i.cvss, i.kev, i.epss) for i in infos),
-                      key=lambda x: -list(Severity).index(x))
-            nb_kev = sum(i.kev for i in infos)
-            title = f"{service_label(s)} : {len(infos)} faille(s) connue(s)"
-            if nb_kev:
-                title += f", dont {nb_kev} exploitée(s) activement"
-            detail = "Correspondance par version annoncée."
-            if backport:
-                detail += (" Version de distribution (rétroportage possible) : "
-                           "les correctifs peuvent être appliqués sans changer le numéro de version.")
-            findings.append(Finding(
-                category="Failles", severity=sev, title=title, detail=detail,
-                recommendation=("Vérifier le niveau de correctifs du paquet (apt list --upgradable) et mettre à jour."
-                                if backport else "Mettre à jour ce logiciel vers une version corrigée."),
-                status=Status.a_verifier if backport else Status.vulnerable,
-                asset=f"{s.ip}:{s.port}", cves=[i.cve_id for i in infos[:10]],
-                kev=worst.kev, epss=max((i.epss or 0) for i in infos) or None,
-            ))
+        if s.source == "nmap" and s.version:
+            groups.setdefault((s.ip, s.product, s.version), []).append(s)
+    findings = []
+    for group in groups.values():
+        f = _service_finding(group[0], db)
+        if f is not None:
+            f.asset = f"{group[0].ip}:" + ",".join(str(x.port) for x in group)
+            findings.append(f)
     return findings
 
 
@@ -213,9 +271,9 @@ def passive_vuln_findings(ip_vulns: dict[str, list[str]], db: VulnDb) -> list[Fi
             title += f", dont {nb_kev} exploitée(s) activement"
         findings.append(Finding(
             category="Failles", severity=sev, title=title,
-            detail="Source passive (bannières indexées publiquement). À confirmer par le scan actif.",
-            recommendation="Confirmer par un scan autorisé puis appliquer les mises à jour.",
-            status=Status.a_verifier, asset=ip, cves=[i.cve_id for i in infos[:10]],
+            detail="Source passive (bannières indexées publiquement par Shodan), sans certitude.",
+            recommendation="Confirmer par un scan actif autorisé.",
+            status=Status.non_confirme, asset=ip, cves=[i.cve_id for i in infos[:10]],
             kev=nb_kev > 0, epss=max_epss or None,
         ))
     return findings

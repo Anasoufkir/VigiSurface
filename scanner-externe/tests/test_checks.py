@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from vigisurface.checks import dns_mail, http_headers, ports, tls
-from vigisurface.models import Service, Severity, Status
+from vigisurface.models import Service, Severity
 
 from .conftest import FakeDns
 
@@ -37,11 +37,11 @@ def test_dns_complet():
     assert info["dkim"] == ["selector1"]
 
 
-def test_dkim_absent_a_verifier():
+def test_dkim_absent_info():
     dns = FakeDns({("exemple.fr", "MX"): ["10 mx."]})
     findings, _ = dns_mail.run_dns_mail_checks(dns, "exemple.fr")
-    dkim = [f for f in findings if f.title == "DKIM non trouvé"]
-    assert dkim and dkim[0].status == Status.a_verifier
+    dkim = [f for f in findings if f.title.startswith("DKIM non trouvé")]
+    assert dkim and dkim[0].severity == Severity.info
 
 
 def test_entetes_http():
