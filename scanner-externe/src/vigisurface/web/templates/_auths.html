@@ -5,8 +5,8 @@
   {% for a in auths %}
   <tr>
     <td>{{ a.reference }}</td><td>{{ a.client }}</td><td>{{ a.domaines|join(", ") }}</td><td>{{ a.ips|join(", ") }}</td>
-    <td>{{ a.debut.strftime("%d/%m/%Y") }} → {{ a.fin.strftime("%d/%m/%Y") }}</td>
-    <td>{% if a.is_valid_on(today) %}<span class="ok">valide</span>{% else %}<span class="ko">inactive</span>{% endif %}</td>
+    <td>du {{ a.debut.strftime("%d/%m/%Y") }} au {{ a.fin.strftime("%d/%m/%Y") }}</td>
+    <td>{% if a.is_valid_on(today) %}<span class="ok">valide</span>{% if not a.ips %} <span class="ko">(aucune IP)</span>{% endif %}{% else %}<span class="ko">inactive : {{ a.inactive_reason(today) }}</span>{% endif %}</td>
     <td><button class="link" hx-post="/autorisations/{{ a.reference }}/supprimer" hx-target="#auths" hx-confirm="Révoquer {{ a.reference }} ?">Révoquer</button></td>
   </tr>
   {% else %}<tr><td colspan="7">Aucune autorisation. Le scan actif est bloqué.</td></tr>{% endfor %}
@@ -17,8 +17,8 @@
     <label>Référence <input name="reference" placeholder="AUT-2026-001" required></label>
     <label>Client <input name="client" required></label>
     <label>Domaines <input name="domaines" placeholder="exemple.fr www.exemple.fr"></label>
-    <label>IP ou plages <input name="ips" placeholder="203.0.113.10 203.0.113.0/29"></label>
-    <label>Début <input type="date" name="debut" required></label>
+    <label>IP ou plages (obligatoire pour scanner les ports) <input name="ips" placeholder="203.0.113.10 203.0.113.0/29" required></label>
+    <label>Début (format AAAA-MM-JJ, ex. 2026-12-08) <input type="date" name="debut" value="{{ today.isoformat() }}" required></label>
     <label>Fin <input type="date" name="fin" required></label>
     <label class="check"><input type="checkbox" name="signee" value="oui"> Autorisation signée et archivée</label>
     <button type="submit">Enregistrer</button>

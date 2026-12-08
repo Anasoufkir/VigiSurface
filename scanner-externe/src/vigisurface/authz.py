@@ -50,6 +50,18 @@ class Authorization(BaseModel):
     def is_valid_on(self, day: date) -> bool:
         return self.signee and self.debut <= day <= self.fin
 
+    def inactive_reason(self, day: date) -> str:
+        reasons = []
+        if not self.signee:
+            reasons.append("non signée")
+        if day < self.debut:
+            reasons.append("pas encore commencée")
+        if day > self.fin:
+            reasons.append("expirée")
+        if not self.ips:
+            reasons.append("aucune IP : ports non scannés")
+        return ", ".join(reasons)
+
     def covers_domain(self, host: str) -> bool:
         host = normalize_host(host)
         for d in self.domaines:
