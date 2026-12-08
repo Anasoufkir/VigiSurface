@@ -26,11 +26,33 @@
   </table>
 </section>
 
+{% if interne_ok or parc %}
+<section class="card" id="serveurs">
+  <h2>Serveurs : analyse interne</h2>
+  {% if request.query_params.get("depot") == "ok" %}<p class="ok-box">Collecte reçue : l'analyse est en cours, le résultat apparaît ici dans quelques minutes.</p>{% endif %}
+  <table>
+    <tr><th>Serveur</th><th>Dernière analyse</th><th>Résultat</th><th></th></tr>
+    {% for srv in parc %}{% set a = derniere.get(srv.id) %}
+    <tr><td><b>{{ srv.nom }}</b><br><span class="muted">{{ {"ssh": "accès SSH lecture seule", "script": "script lancé par vos soins", "agent": "agent horaire"}[srv.methode] }}</span></td>
+      <td>{{ a.cree_le|dt if a else "-" }}</td>
+      <td>{% if a %}<span class="verdict v-{{ a.verdict }}">{{ a.verdict_label }}</span> {{ a.vuln }} faille(s){% if a.kev %}, dont {{ a.kev }} exploitée(s){% endif %}{% endif %}</td>
+      <td class="actions">{% if a %}<a href="/espace/analyses/{{ a.id }}">Détail</a><a href="/espace/analyses/{{ a.id }}/rapport.pdf">PDF</a>{% endif %}
+        {% if interne_ok %}<form method="post" action="/espace/serveurs/{{ srv.id }}/collecte" enctype="multipart/form-data" class="inline-form"><input type="file" name="fichier" required><button class="link">Déposer une collecte</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4">Aucun serveur déclaré : contactez-nous pour choisir la méthode (SSH, script ou agent).</td></tr>{% endfor %}
+  </table>
+  {% if interne_ok %}
+  <details class="how"><summary>Lancer la collecte vous-même (lecture seule)</summary>
+    <p>Sur le serveur, en root : le script lit l'inventaire et la configuration, n'écrit rien et ne modifie rien. Déposez ensuite le fichier produit ci-dessus.</p>
+    <pre class="cmd">{{ install.script }}</pre>
+  </details>{% endif %}
+</section>
+{% endif %}
+
 {% if alertes %}
 <section class="card">
   <h2>Alertes</h2>
   <table>
-    {% for a in alertes %}<tr><td>{{ a.cree_le|dt("%d/%m/%Y") }}</td><td>{% if a.gravite in SEV_KEYS %}<span class="tag {{ a.gravite }}">{{ SEV_LABEL_STR[a.gravite] }}</span>{% endif %}</td><td>{{ a.titre }}</td><td><a href="/espace/scans/{{ a.scan_id }}">Voir</a></td></tr>{% endfor %}
+    {% for a in alertes %}<tr><td>{{ a.cree_le|dt("%d/%m/%Y") }}</td><td>{% if a.gravite in SEV_KEYS %}<span class="tag {{ a.gravite }}">{{ SEV_LABEL_STR[a.gravite] }}</span>{% endif %}</td><td>{{ a.titre }}</td><td>{% if a.scan_id %}<a href="/espace/scans/{{ a.scan_id }}">Voir</a>{% elif a.analyse_id %}<a href="/espace/analyses/{{ a.analyse_id }}">Voir</a>{% endif %}</td></tr>{% endfor %}
   </table>
 </section>
 {% endif %}

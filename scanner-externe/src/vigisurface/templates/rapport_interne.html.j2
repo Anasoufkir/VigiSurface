@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ brand }} – {{ serveur }}</title>
+<style>
+@page { size: A4; margin: 13mm 13mm 15mm 13mm;
+  @bottom-left { content: "{{ brand }} · Confidentiel · {{ serveur }} · {{ quand.strftime('%d/%m/%Y') }}"; font-family: "DejaVu Sans", sans-serif; font-size: 7pt; color: #8A94A3; }
+  @bottom-right { content: "Page " counter(page) " / " counter(pages); font-family: "DejaVu Sans", sans-serif; font-size: 7pt; color: #8A94A3; } }
+{% include "_rapport_style.css" %}
+.verdict { font-size: 15pt; font-weight: bold; padding: 2mm 4mm; border-radius: 2mm; color: #fff; display: inline-block; }
+.v-red { background: #B3261E; } .v-orange { background: #E8743B; } .v-incomplete { background: #6B7685; } .v-green { background: #2E9E5B; }
+</style>
+</head>
+<body>
+<div class="band">
+  <svg class="logo" viewBox="0 0 60 70" xmlns="http://www.w3.org/2000/svg"><path d="M30 2 L56 12 V34 C56 51 44 62 30 68 C16 62 4 51 4 34 V12 Z" fill="#E8743B"/><path d="M30 10 L49 17 V34 C49 47 41 55 30 60 C19 55 11 47 11 34 V17 Z" fill="#13233A"/><circle cx="30" cy="34" r="9" fill="none" stroke="#fff" stroke-width="3"/><circle cx="30" cy="34" r="3" fill="#E8743B"/></svg>
+  <div>
+    {% if brand == "VigiSurface" %}<h1>Vigi<span>Surface</span></h1>{% else %}<h1>{{ brand }}</h1>{% endif %}
+    <p class="sub">Analyse interne en lecture seule · paquets, failles, compromission, écarts</p>
+  </div>
+  <div class="right"><b>{{ serveur }}</b>{{ quand.strftime("%d/%m/%Y %H:%M") }} UTC</div>
+</div>
+<div class="stripe"></div>
+
+<div class="meta">
+  <div><small>Client</small><b>{{ client }}</b></div>
+  <div><small>Système</small><b>{{ res.os.pretty or "?" }}</b></div>
+  <div><small>Paquets analysés</small><b>{{ res.packages_count }}</b></div>
+  <div><small>Source</small><b>{{ {"ssh": "SSH lecture seule", "script": "Script client", "agent": "Agent"}[source] }}</b></div>
+</div>
+
+<div class="hero">
+  <div>
+    <span class="verdict v-{{ res.verdict }}">{{ res.verdict_label }}</span>
+    <p style="margin-top:3mm">{{ res.verdict_text }}</p>
+    <div class="facts">
+      <span class="fact"><b>{{ c.vuln }}</b> faille(s) applicable(s)</span>
+      <span class="fact"><b>{{ c.kev }}</b> exploitée(s) (KEV)</span>
+      <span class="fact"><b>{{ c.vuln_by_priority.P1 }}</b> priorité P1</span>
+      <span class="fact"><b>{{ c.compromise }}</b> indicateur(s) de compromission</span>
+      <span class="fact"><b>{{ c.patch }}</b> correctif(s) non actif(s)</span>
+    </div>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi" style="border-top-color:#B3261E"><b>{{ c.vuln_by_priority.P1 }}</b><span>P1 : exploitées ou exposées</span></div>
+  <div class="kpi" style="border-top-color:#E8743B"><b>{{ c.vuln_by_priority.P2 }}</b><span>P2 : EPSS ≥ 10 % ou CVSS ≥ 9</span></div>
+  <div class="kpi" style="border-top-color:#E8B53B"><b>{{ c.vuln_by_priority.P3 }}</b><span>P3 : CVSS ≥ 7</span></div>
+  <div class="kpi" style="border-top-color:#7D8B9C"><b>{{ c.vuln_by_priority.P4 }}</b><span>P4 : autres</span></div>
+</div>
+
+{% if urgent %}
+<h3>À traiter en priorité</h3>
+<table class="prio">
+  {% for f in urgent %}<tr><td class="n">{{ loop.index }}</td><td><b>{{ f.title }}</b>{% if f.recommendation %}<br><span class="r">{{ f.recommendation }}</span>{% endif %}</td><td style="width:26mm"><span class="tag {{ sevcss[f.severity] }}">{{ f.severity_fr }}</span></td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h3>Paquets à mettre à jour ({{ paquets|length }})</h3>
+{% if paquets %}
+<table class="fx">
+  <colgroup><col style="width:38mm"><col style="width:34mm"><col style="width:34mm"><col style="width:14mm"><col style="width:64mm"></colgroup>
+  <tr><th>Paquet</th><th>Installé</th><th>Corrigé dans</th><th>Prio.</th><th>Failles</th></tr>
+  {% for p in paquets %}<tr><td><b>{{ p.nom }}</b></td><td class="small">{{ p.version }}</td><td class="small">{{ p.fixed or "pas encore" }}</td><td>{{ p.prio }}</td>
+    <td class="small">{% if p.kev %}<span class="tag kev">KEV</span> {% endif %}{{ p.cves[:6]|join(", ") }}{% if p.cves|length > 6 %} +{{ p.cves|length - 6 }}{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="empty">Aucune faille connue applicable aux paquets installés.</p>{% endif %}
+
+{% if autres %}
+<h3>Autres constats ({{ autres|length }})</h3>
+<table class="fx">
+  <colgroup><col style="width:22mm"><col style="width:96mm"><col style="width:66mm"></colgroup>
+  <tr><th>Gravité</th><th>Constat</th><th>Recommandation</th></tr>
+  {% for f in autres %}<tr><td><span class="tag {{ sevcss[f.severity] }}">{{ f.severity_fr }}</span></td><td><b>{{ f.title }}</b>{% if f.detail %}<br><span class="small">{{ f.detail[:400] }}</span>{% endif %}</td><td class="small">{{ f.recommendation }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<div class="cols" style="margin-top:4mm">
+  <div>
+    <h3>Méthode</h3>
+    <p class="small">Collecte en lecture seule (aucune écriture, aucune modification, priorité minimale), analysée sur la plateforme et non sur votre serveur. Versions des paquets comparées aux avis de sécurité de la distribution (OSV), priorisées avec le catalogue KEV de la CISA et le score EPSS. Seules les versions confirmées vulnérables sont comptées.</p>
+  </div>
+  <div>
+    <h3>Couverture</h3>
+    <p class="small">{% if res.completeness.complete %}Toutes les vérifications essentielles ont pu être faites.{% else %}Vérifications manquantes : {{ res.completeness.blocking_gaps|join(" ; ") }}.{% endif %}
+    Référence validée : {{ "oui" if res.baseline.used else "non (les écarts ne peuvent pas être détectés)" }}.
+    Empreinte de la collecte : <span style="font-family:monospace">{{ (res.collection.sha256 or "")[:16] }}</span>.</p>
+  </div>
+</div>
+</body>
+</html>

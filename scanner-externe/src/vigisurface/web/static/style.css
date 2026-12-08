@@ -83,3 +83,8 @@ textarea { width: 100%; padding: 8px 10px; border: 1px solid #c3cbd6; border-rad
 table.sign td { height: 90px; }
 @media print { header, footer, .noprint { display: none; } body { background: #fff; } .card { box-shadow: none; } }
 .banner-test { background: #B3261E; color: #fff; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 4px; letter-spacing: .05em; }
+.verdict { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 4px; color: #fff; font-weight: 700; }
+.v-red { background: #B3261E; } .v-orange { background: #E8743B; } .v-incomplete { background: #6B7685; } .v-green { background: #2E9E5B; }
+pre.cmd { background: #13233A; color: #fff; padding: 10px 12px; border-radius: 5px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+.secret { background: #fff6e5; border: 1px solid #E8743B; padding: 10px 12px; border-radius: 5px; font-family: monospace; word-break: break-all; }
+details.how { margin-top: 10px; }

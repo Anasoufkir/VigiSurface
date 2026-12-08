@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from .config import Settings
 from .db import session_scope
-from .db.models import Cible, Client, Demande, JetonConnexion, Scan
+from .db.models import AnalyseInterne, Cible, Client, Demande, JetonConnexion, Scan, Serveur
 from .journal import Journal
 from .scanner import new_scan_id, scan_dir
 
@@ -85,6 +85,43 @@ def schedule_due(settings: Settings, now: datetime | None = None) -> list[str]:
     return created
 
 
+def server_day(serveur_id: int) -> int:
+    return serveur_id % 28 + 1  # analyses mensuelles réparties sur le mois
+
+
+def schedule_internal(settings: Settings, now: datetime | None = None) -> list[str]:
+    """Analyses SSH mensuelles (offres Complet et Continu), dans la fenêtre de scan uniquement."""
+    from .interne import start_ssh
+
+    now = now or datetime.now(timezone.utc)
+    if not in_window(settings, now):
+        return []
+    due: list[int] = []
+    with session_scope(settings) as s:
+        rows = s.scalars(select(Serveur).where(Serveur.methode == "ssh", Serveur.mensuel.is_(True),
+                                               Serveur.prochaine_analyse.is_not(None),
+                                               Serveur.prochaine_analyse <= now)).all()
+        for srv in rows:
+            srv.prochaine_analyse = next_run(settings, now, server_day(srv.id))
+            client = srv.client
+            if not client.abonne or client.offre_effective not in ("complet", "continu"):
+                continue
+            busy = s.scalar(select(AnalyseInterne.id).where(AnalyseInterne.serveur_id == srv.id,
+                                                            AnalyseInterne.statut.in_(("en_attente", "en_cours"))))
+            if not busy:
+                due.append(srv.id)
+    created = [start_ssh(settings, sid, "planificateur", origine="planifié") for sid in due]
+    if created:
+        Journal(settings.journal_file).write("planification_interne", analyses=created)
+    return created
+
+
+def activate_server_schedule(settings: Settings, serveur: Serveur, now: datetime | None = None) -> None:
+    now = now or datetime.now(timezone.utc)
+    serveur.prochaine_analyse = next_run(settings, now, server_day(serveur.id or 0)) \
+        if serveur.mensuel and serveur.methode == "ssh" else None
+
+
 def activate_schedule(settings: Settings, cible: Cible, now: datetime | None = None) -> None:
     now = now or datetime.now(timezone.utc)
     cible.prochain_scan = next_run(settings, now, cible.jour) if cible.mensuel else None
@@ -100,11 +137,17 @@ def purge(settings: Settings, now: datetime | None = None) -> int:
             s.execute(delete(Scan).where(Scan.id.in_(ids)))
         s.execute(delete(Demande).where(Demande.cree_le < limit))
         s.execute(delete(JetonConnexion).where(JetonConnexion.expire_le < now - timedelta(days=1)))
+    with session_scope(settings) as s:
+        aids = list(s.scalars(select(AnalyseInterne.id).where(AnalyseInterne.cree_le < limit)))
+        if aids:
+            s.execute(delete(AnalyseInterne).where(AnalyseInterne.id.in_(aids)))
     for scan_id in ids:
         shutil.rmtree(scan_dir(settings, scan_id), ignore_errors=True)
-    if ids:
-        Journal(settings.journal_file).write("purge_rgpd", scans=len(ids), avant=limit.date())
-    return len(ids)
+    for aid in aids:
+        shutil.rmtree(settings.data_dir / "interne" / aid, ignore_errors=True)
+    if ids or aids:
+        Journal(settings.journal_file).write("purge_rgpd", scans=len(ids), analyses=len(aids), avant=limit.date())
+    return len(ids) + len(aids)
 
 
 def heartbeat(settings: Settings) -> None:

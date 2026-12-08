@@ -1,0 +1,8 @@
+{% extends "_layout.html" %}
+{% block body %}
+<p style="font-size:13px;color:#6B7685;margin-top:0">Notification interne de la plateforme</p>
+<p><b>{{ sujet }}</b></p>
+<div style="background:#f4f6f9;border-radius:6px;padding:12px 14px;font-size:14px;white-space:pre-wrap">{{ texte }}</div>
+<p><a href="{{ admin_url }}" style="color:{{ b.accent }}">Ouvrir l'administration</a></p>
+{% endblock %}
+{% block footer_note %}Notification destinée à l'administrateur de la plateforme.{% endblock %}

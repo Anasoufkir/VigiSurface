@@ -23,7 +23,8 @@ SEV_NAME = {
     Severity.critique: "Critique", Severity.haute: "Élevée", Severity.moyenne: "Moyenne",
     Severity.basse: "Faible", Severity.info: "Info",
 }
-CATEGORIES = ["Failles", "Ports", "TLS", "Site web", "E-mail", "DNS"]
+CATEGORIES = ["Failles", "Ports", "TLS", "Site web", "E-mail", "DNS", "Serveurs"]
+OPTIONAL = {"Serveurs"}  # affichée seulement si l'analyse interne fait partie du rapport
 FONT = 'font-family="DejaVu Sans, sans-serif"'
 
 
@@ -95,6 +96,8 @@ def category_chart(findings: list[Finding], tested: set[str]) -> str:
     scores = category_scores(findings)
     rows = []
     for c in CATEGORIES:
+        if c in OPTIONAL and c not in tested:
+            continue
         if c in tested:
             rows.append((c, scores[c], level_color(scores[c]), f"{scores[c]} %"))
         else:

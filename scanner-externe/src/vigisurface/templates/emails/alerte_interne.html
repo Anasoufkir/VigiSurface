@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% block body %}
+<p>Bonjour,</p>
+<p style="color:#B3261E"><b>Nouveau point critique sur le serveur {{ serveur }}</b> (analyse interne du {{ quand.strftime("%d/%m/%Y %H:%M") }} UTC, verdict : {{ verdict }}).</p>
+<ul>{% for a in alerts %}<li><b>{{ a.titre }}</b>{% if a.detail %}<br><span style="color:#6B7685">{{ a.detail }}</span>{% endif %}</li>{% endfor %}</ul>
+<p>À traiter en priorité. Le détail des paquets, des versions corrigées et des recommandations figure dans le rapport de l'analyse.</p>
+{% if espace_url %}<p style="margin:20px 0"><a href="{{ espace_url }}" style="background:{{ b.accent }};color:#ffffff;padding:11px 18px;border-radius:5px;text-decoration:none;font-weight:bold">Voir l'analyse</a></p>{% endif %}
+{% endblock %}
+{% block footer_note %}Analyse interne en lecture seule de vos serveurs, réalisée avec votre accord écrit. Message automatique : vous pouvez y répondre directement.{% endblock %}

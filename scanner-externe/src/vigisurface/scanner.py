@@ -89,6 +89,8 @@ def run_scan(
     else:
         _active(result, target, auth, settings, vulndb, say, nmap_runner or ports.run_nmap)
 
+    if client_id:
+        _merge_internal(result, settings, client_id, say, journal)
     result.score, result.grade = compute_score(result.findings)
     result.finished_at = datetime.now(timezone.utc)
     out = scan_dir(settings, scan_id)
@@ -100,6 +102,21 @@ def run_scan(
                   note=result.grade, score=result.score, constats=len(result.findings),
                   duree_s=round(time.monotonic() - t0, 1), erreurs=result.errors)
     return result
+
+
+def _merge_internal(result: ScanResult, settings: Settings, client_id: int, say: Progress, journal: Journal) -> None:
+    """Offres Complet et Continu : dernière analyse interne de chaque serveur (moins de 35 jours) dans la note."""
+    from .interne import internal_findings
+
+    try:
+        findings, names = internal_findings(settings, client_id)
+    except Exception as exc:  # noqa: BLE001
+        journal.write("fusion_interne_erreur", scan_id=result.scan_id, erreur=str(exc)[:300])
+        return
+    if names:
+        say("Fusion de l'analyse interne des serveurs")
+        result.findings += findings
+        result.internal_servers = names
 
 
 def _web_checks(result: ScanResult, target: str, settings: Settings, say: Progress) -> None:

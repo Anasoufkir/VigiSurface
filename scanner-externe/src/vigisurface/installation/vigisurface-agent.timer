@@ -1,0 +1,11 @@
+[Unit]
+Description=VigiSurface : envoi horaire de l'inventaire
+
+[Timer]
+OnBootSec=5min
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

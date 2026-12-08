@@ -11,9 +11,9 @@ variables:
 .regles: &regles
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scanner-externe/**/*, .gitlab-ci.yml]
+      changes: [scanner-externe/**/*, checksec/**/*, collector/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [scanner-externe/**/*, .gitlab-ci.yml]
+      changes: [scanner-externe/**/*, checksec/**/*, collector/**/*, .gitlab-ci.yml]
 
 lint:
   <<: *regles
@@ -40,7 +40,7 @@ tests:
     paths: [.cache/pip]
   script:
     - apt-get update && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
-    - cd $APP_DIR && pip install -e ".[dev]"
+    - pip install -e . && cd $APP_DIR && pip install -e ".[dev]"
     - pytest -q --junitxml=rapport-tests.xml
   artifacts:
     when: always
@@ -54,7 +54,7 @@ image:
   services: [docker:27-dind]
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" $APP_DIR
+    - docker build -f $APP_DIR/Dockerfile -t "$IMAGE:$CI_COMMIT_SHORT_SHA" .
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - |
       if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then

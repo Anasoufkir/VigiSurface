@@ -1,0 +1,23 @@
+{% set noms = {"audit": "Audit gratuit", "essentiel": "Essentiel", "complet": "Complet", "continu": "Continu", "partenaire": "Partenaire ESN", "aucune": "sans client"} %}
+{% set interne_ok = offre in ("complet", "continu") %}
+{% set ssh = parc|selectattr("methode", "equalto", "ssh")|list %}
+<select name="type" aria-label="Type d'analyse">
+  <option value="passif">Pré-audit passif (données publiques, sans contact avec la cible)</option>
+  <option value="actif" {% if c %}selected{% endif %}>Scan externe actif (ports, versions, failles, TLS, web, e-mail) {% if test_mode() %}· mode test{% else %}· autorisation requise{% endif %}</option>
+  {% if interne_ok %}
+    {% if ssh %}<option value="complet">Scan externe + analyse interne de tous les serveurs SSH ({{ ssh|length }})</option>{% endif %}
+    {% for srv in ssh %}<option value="interne:{{ srv.id }}">Analyse interne seule (SSH lecture seule) : {{ srv.nom }}</option>{% endfor %}
+  {% endif %}
+</select>
+<input name="cible" list="cibles-client" placeholder="exemple.fr ou 203.0.113.10 (scans externes)">
+<datalist id="cibles-client">{% for t in cibles %}<option value="{{ t.valeur }}">{% endfor %}</datalist>
+<p class="muted full" style="flex-basis:100%">
+{% if not c %}Sans client : pré-audit ou scan ponctuel (prospect, audit gratuit).
+{% elif offre == "audit" %}Audit gratuit : un scan externe et son rapport. Rien à installer chez le client.
+{% elif offre == "essentiel" %}Essentiel : scan externe mensuel, rapport, alertes. Rien à installer chez le client.
+{% elif offre == "partenaire" %}Partenaire ESN : choisissez plutôt un de ses clients finaux (l'offre dépend du niveau du client final).
+{% else %}{{ noms[offre] }} : scan externe + analyse interne des serveurs ({{ parc|length }} déclaré(s){% if parc %} : {% for srv in parc %}{{ srv.nom }} ({{ srv.methode }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}).
+  {% if not ssh %}Aucun serveur SSH : ajoutez-en un ou déposez une collecte depuis <a href="/admin/clients/{{ c.id }}#serveurs">la fiche client</a>.{% else %}Dépôt d'une collecte (script) ou jeton d'agent : <a href="/admin/clients/{{ c.id }}#serveurs">fiche client</a>.{% endif %}
+  {% if offre == "continu" %}L'agent envoie l'inventaire chaque heure ; alerte dans l'heure.{% endif %}
+{% endif %}
+</p>

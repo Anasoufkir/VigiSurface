@@ -7,6 +7,6 @@
 {% if priorities %}<p><b>Priorités :</b></p><ol>{% for f in priorities %}<li>{{ f.title }} ({{ SEV_LABEL[f.severity] }}){% if f.recommendation %} : {{ f.recommendation }}{% endif %}</li>{% endfor %}</ol>
 {% else %}<p>Aucune action prioritaire ce mois-ci.</p>{% endif %}
 <p>Le rapport complet est en pièce jointe (PDF).</p>
-{% if espace_url %}<p><a href="{{ espace_url }}" style="color:#E8743B">Consulter l'historique et les rapports</a></p>{% endif %}
+{% if espace_url %}<p><a href="{{ espace_url }}" style="color:{{ b.accent }}">Consulter l'historique et les rapports</a></p>{% endif %}
 <p>Une question ? Répondez simplement à ce message.</p>
 {% endblock %}

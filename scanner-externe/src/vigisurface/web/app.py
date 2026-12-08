@@ -6,11 +6,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import admin, espace, public
+from . import admin, espace, interne, public
 from .common import HERE
 
 app = FastAPI(title="VigiSurface", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+app.include_router(interne.admin_router)
+app.include_router(interne.espace_router)
+app.include_router(interne.public_router)
 app.include_router(admin.router)
 app.include_router(espace.router)
 app.include_router(public.router)

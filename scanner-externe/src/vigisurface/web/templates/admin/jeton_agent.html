@@ -1,0 +1,12 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Jeton de l'agent : {{ nom }} ({{ client_nom }})</h2>
+  <p class="err"><b>Affiché une seule fois.</b> Transmettez-le au client par un canal sûr (pas dans le même e-mail que la commande). Un nouveau jeton annule le précédent.</p>
+  <p class="secret">{{ jeton }}</p>
+  <p>Sur le serveur du client (root, après relecture du script) :</p>
+  <pre class="cmd">{{ install.agent }}</pre>
+  <p class="muted">L'agent : service systemd horaire en lecture seule (ProtectSystem=strict), aucun port ouvert, seule sortie HTTPS vers la plateforme. Désinstallation : <code>sudo bash install-agent.sh --desinstaller</code>.</p>
+  <p><a href="/admin/clients/{{ client_id }}#serveurs">Retour à la fiche client</a></p>
+</section>
+{% endblock %}

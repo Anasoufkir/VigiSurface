@@ -1,0 +1,11 @@
+<table>
+  <tr><th>Date</th><th>Serveur</th><th>Client</th><th>Source</th><th>État</th><th>Verdict</th><th>Failles</th><th>KEV</th><th></th></tr>
+  {% for a in analyses %}
+  <tr><td>{{ a.cree_le|dt }}</td><td>{{ a.serveur.nom }}</td><td><a href="/admin/clients/{{ a.client_id }}">{{ a.client.nom }}</a></td><td>{{ a.source }}</td>
+    <td>{{ a.statut|replace('_', ' ') }}{% if a.statut in ("refusé", "erreur") %}<br><span class="muted">{{ a.message }}</span>{% endif %}</td>
+    <td>{% if a.verdict %}<span class="verdict v-{{ a.verdict }}">{{ a.verdict_label }}</span>{% endif %}</td>
+    <td>{{ a.vuln if a.verdict else "" }}</td><td>{{ a.kev if a.verdict else "" }}</td>
+    <td class="actions">{% if a.statut == "terminé" %}<a href="/admin/analyses/{{ a.id }}">Voir</a> <a href="/admin/analyses/{{ a.id }}/rapport.pdf">PDF</a>{% endif %}
+      {% if a.statut in ("en_attente", "en_cours") %}<form method="post" action="/admin/analyses/{{ a.id }}/arreter"><button class="link">Arrêter</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="9">Aucune analyse interne.</td></tr>{% endfor %}
+</table>

@@ -38,6 +38,8 @@ def tested_categories(result: ScanResult) -> set[str]:
         tested |= {"E-mail", "DNS", "Site web", "TLS"}
     if result.mode == Mode.actif or result.services:
         tested |= {"Ports", "Failles"}
+    if result.internal_servers:
+        tested.add("Serveurs")
     return tested
 
 

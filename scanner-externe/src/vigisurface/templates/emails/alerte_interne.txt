@@ -1,0 +1,15 @@
+Bonjour,
+
+Nouveau point critique sur le serveur {{ serveur }} (analyse interne du {{ quand.strftime("%d/%m/%Y %H:%M") }} UTC, verdict : {{ verdict }}).
+
+{% for a in alerts %}
+- {{ a.titre }}{% if a.detail %}
+  {{ a.detail }}{% endif %}
+
+{% endfor %}
+À traiter en priorité. Le détail des paquets, des versions corrigées et des recommandations figure dans le rapport de l'analyse.
+{% if espace_url %}
+
+Voir l'analyse : {{ espace_url }}
+{% endif %}
+{% include "_signature.txt" %}

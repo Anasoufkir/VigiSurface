@@ -1,0 +1,12 @@
+# Contexte = racine du dépôt : on n'envoie que ce dont l'image a besoin
+*
+!pyproject.toml
+!README.md
+!checksec
+!collector/audit-collect.sh
+!scanner-externe/pyproject.toml
+!scanner-externe/README.md
+!scanner-externe/src
+!scanner-externe/docker/entrypoint.sh
+**/__pycache__
+**/*.pyc

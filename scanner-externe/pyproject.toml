@@ -39,7 +39,7 @@ vigisurface = "vigisurface.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vigisurface = ["templates/*", "templates/emails/*", "web/templates/*", "web/templates/*/*", "web/static/*", "migrations/*", "migrations/versions/*"]
+vigisurface = ["templates/*", "templates/emails/*", "web/templates/*", "web/templates/*/*", "web/static/*", "installation/*", "migrations/*", "migrations/versions/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
